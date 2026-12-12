@@ -1,7 +1,7 @@
 import { Schema } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
-import { materializeCharacterSet } from "../../../lib/character-sets";
+import { materializeCharacterSet, resolveCharacterSet } from "../../../lib/character-sets";
 import { TICKER_MONO_CHARSET } from "../../../lib/charset-golden-cases";
 import { COLOR_SPAN_MARK } from "../utils/serialization";
 import { collectCharsetWarnings } from "./charset-warnings";
@@ -40,5 +40,19 @@ describe("collectCharsetWarnings", () => {
     expect(warnings.map((w) => w.reason)).toEqual(["tile", "tile"]);
     expect(warnings[0].token).toEqual({ type: "color", code: "63" });
     expect(warnings[1].token).toEqual({ type: "color", code: "68", color: "red", background: "white" });
+  });
+});
+
+describe("template syntax is not board cells (LED-WALK-1 L1-1)", () => {
+  const led = resolveCharacterSet("led_5x7");
+  const docOf = (text: string) => schema.node("doc", null, [schema.node("paragraph", null, [schema.text(text)])]);
+
+  it("does not flag the braces, dot or underscore of a typed {{variable}}", () => {
+    expect(collectCharsetWarnings(docOf("It is {{date_time.time}}"), led)).toEqual([]);
+  });
+
+  it("still flags a lone brace outside a token", () => {
+    const warnings = collectCharsetWarnings(docOf("A { B"), led);
+    expect(warnings.map((w) => w.token)).toEqual([{ type: "char", value: "{" }]);
   });
 });

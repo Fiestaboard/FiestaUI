@@ -84,10 +84,10 @@ export const DEFAULT_COLOR_PICKER_LABELS: ColorPickerLabels = {
   degreeCharacterAriaLabel: "Degree character",
   degreeLabel: "degree",
   insertDegreeTooltip: "Insert degree character",
-  textColors: "Text colour",
+  textColors: "Text color",
   textColorOptionLabel: (colorName) => `${colorName} text`,
   unlitTextColor: "Black (unlit on LEDs)",
-  blockColors: "Block colour",
+  blockColors: "Block color",
   blockColorOptionLabel: (colorName) => `${colorName} block`,
   icons: "Icons",
   iconOptionLabel: (iconLabel) => `${iconLabel} icon`,
@@ -134,6 +134,12 @@ export interface ColorPickerContentProps {
    * offered when the set has colour spans; a split-flap set never shows it.
    */
   onInsertTextColor?: (colorName: BoardColorName) => void;
+  /**
+   * The text colour the next typed text takes (a colour waiting at the caret,
+   * or the span the selection is in). Its button is pressed; the others are
+   * not. Unset or `null`: none is.
+   */
+  activeTextColor?: string | null;
   /**
    * Receives a block span's colour pair — the letter's colour and the lit
    * cell behind it — for the host to wrap as `{{black/red:` + text + `}}`.
@@ -191,6 +197,7 @@ export function ColorPickerContent({
   code62Glyph,
   charset,
   onInsertTextColor,
+  activeTextColor = null,
   onInsertBlockColor,
   onInsertIcon,
   labels,
@@ -213,8 +220,18 @@ export function ColorPickerContent({
   // it on `isNote` is the bug FiestaBoard#1657 fixed: a Flagship owner could
   // not insert code 62 from the picker at all. What varies by board is the
   // wording, never whether the affordance exists.
-  const glyph = set?.code62Glyph ?? resolveCode62Glyph(deviceType ?? "flagship", code62Glyph);
+  let glyph = set?.code62Glyph ?? resolveCode62Glyph(deviceType ?? "flagship", code62Glyph);
+  // Code 62 is a flap's slot. A set without one (an LED face) draws `♥` and
+  // `°` as two characters, so the button inserts the one it is named for,
+  // and is named for one the set draws (LED-WALK-1 L1-9: `heart` inserted
+  // `°` and the board drew a degree ring).
+  const flapSlot = !set || set.code62Glyph !== undefined;
+  if (!flapSlot) {
+    if (glyph === "heart" && !charsetHasChar(set, "♥")) glyph = "degree";
+    else if (glyph === "degree" && !charsetHasChar(set, "°")) glyph = "heart";
+  }
   const isHeart = glyph === "heart";
+  const code62Char = !flapSlot && isHeart ? "♥" : "°";
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -336,7 +353,8 @@ export function ColorPickerContent({
                   // Always the "°" character: BOTH glyphs encode to code 62 on
                   // the wire. Which one the flap draws is display-only, so the
                   // inserted token does not change with the wording.
-                  onClick={() => onInsert("°")}
+                  // On a set without the slot, the named glyph itself (above).
+                  onClick={() => onInsert(code62Char)}
                   className={cn(
                     "w-full h-10 rounded-md text-sm font-medium transition-all hover:scale-[1.02] hover:shadow-md",
                     "flex items-center justify-center gap-1.5 focus:outline-none",
@@ -358,7 +376,7 @@ export function ColorPickerContent({
                     always shown, so a host that passes no set gets the same
                     bytes it got before. */}
                   {set ? (
-                    <CharacterGlyph token="°" charset={set} size="sm" height={22} decorative />
+                    <CharacterGlyph token={code62Char} charset={set} size="sm" height={22} decorative />
                   ) : isHeart ? (
                     <Heart className="w-4 h-4 fill-current text-board-red" />
                   ) : (
@@ -403,6 +421,7 @@ export function ColorPickerContent({
                       type="button"
                       aria-label={name}
                       data-text-color={colorName}
+                      aria-pressed={activeTextColor === colorName}
                       onClick={() => onInsertTextColor?.(colorName)}
                       className={GLYPH_BUTTON_CLASS}
                     >

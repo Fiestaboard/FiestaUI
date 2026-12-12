@@ -22,7 +22,8 @@
  * other set, so a lowercase letter never reaches that board as one), a cell
  * inside a colour-span mark carries its colours, and
  * an icon node is the token `parseLine` emits for `{icon:…}`. Variables,
- * formulas, fill-space and wrapped text have no fixed cells and are skipped.
+ * formulas, fill-space and wrapped text have no fixed cells and are skipped,
+ * and so is a `{{…}}` token typed as text (LED-WALK-1 L1-1).
  */
 import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -35,7 +36,7 @@ import { type CharacterSet, charsetFallback, type CharsetIssue, charsetIssue } f
 import { characterGlyphName } from "../../board/character-glyph";
 import { CURSOR_ANCHOR } from "../constants";
 import type { ColorSpanAttrs } from "../utils/serialization";
-import { COLOR_SPAN_MARK } from "../utils/serialization";
+import { COLOR_SPAN_MARK, matchDoubleBrace } from "../utils/serialization";
 
 /** One cell the set cannot draw as written. */
 export interface CharsetWarning {
@@ -65,8 +66,8 @@ export interface CharsetWarningsLabels {
 export const DEFAULT_CHARSET_WARNINGS_LABELS: CharsetWarningsLabels = {
   unsupportedChar: (fallback) => `This board can't draw this character — drawn as ${fallback}`,
   unsupportedIcon: (fallback) => `This board has no glyph for this icon — drawn as ${fallback}`,
-  unsupportedSpan: "This board can't colour text — drawn without the colour",
-  unsupportedTile: "This board has no colour tiles — drawn as blank",
+  unsupportedSpan: "This board can't color text — drawn without the color",
+  unsupportedTile: "This board has no color tiles — drawn as blank",
 };
 
 interface CharsetWarningsState {
@@ -107,6 +108,27 @@ function messageFor(reason: CharsetIssue, fallback: BoardToken, l: CharsetWarnin
 }
 
 /**
+ * The document ranges of the balanced `{{…}}` tokens typed as text in one
+ * textblock (`start` is its content's first position). A token typed rather
+ * than picked stays text in the editor until the template is parsed again,
+ * but it is serialized as written and the board draws what it names, never
+ * its braces. An atom (a picked variable, a tile) breaks no token: it is
+ * one placeholder character here, as `textBetween` reads it.
+ */
+function templateSyntaxRanges(block: PMNode, start: number): [number, number][] {
+  const text = block.textBetween(0, block.content.size, undefined, "\uFFFC");
+  const ranges: [number, number][] = [];
+  let i = text.indexOf("{{");
+  while (i !== -1) {
+    const end = matchDoubleBrace(text, i);
+    if (end === -1) break;
+    ranges.push([start + i, start + end]);
+    i = text.indexOf("{{", end);
+  }
+  return ranges;
+}
+
+/**
  * Every cell of `doc` the set cannot draw as written, in document order.
  * Pure: the plugin and the tests both call it.
  */
@@ -118,6 +140,7 @@ export function collectCharsetWarnings(
   if (!set) return [];
   const l = { ...DEFAULT_CHARSET_WARNINGS_LABELS, ...labels };
   const warnings: CharsetWarning[] = [];
+  let syntax: [number, number][] = [];
   const push = (from: number, to: number, token: BoardToken) => {
     const reason = charsetIssue(set, token);
     if (!reason) return;
@@ -135,17 +158,24 @@ export function collectCharsetWarnings(
   };
 
   doc.descendants((node, pos) => {
+    if (node.isTextblock) {
+      syntax = templateSyntaxRanges(node, pos + 1);
+      return true;
+    }
     if (node.isText) {
       const span = spanOf(node);
       const text = node.text ?? "";
       let offset = 0;
       for (const ch of text) {
         const size = ch.length;
-        if (ch !== CURSOR_ANCHOR) {
+        const at = pos + offset;
+        // Typed template syntax is not a cell: `{{date_time.time}}` draws
+        // its value, so its braces, dot and underscore never reach the board.
+        if (ch !== CURSOR_ANCHOR && !syntax.some(([from, to]) => at >= from && at < to)) {
           // The serializer uppercases for every set but a mixed-case one,
           // so that is what the board sees.
           const value = ch === "❤" ? "♥" : set.mixedCase ? ch : ch.toUpperCase();
-          push(pos + offset, pos + offset + size, { type: "char", value, ...span });
+          push(at, at + size, { type: "char", value, ...span });
         }
         offset += size;
       }
