@@ -184,6 +184,20 @@ describe("ColorPickerContent with a charset", () => {
     expect(screen.getByRole("listbox")).toHaveAttribute("data-charset", "vestaboard_v1");
   });
 
+  it("spells color one way on an LED set: no name or text says colour (LED-WALK-1 L1-9)", () => {
+    const { container } = render(
+      <ColorPickerContent
+        onInsert={vi.fn()}
+        onInsertTextColor={vi.fn()}
+        onInsertBlockColor={vi.fn()}
+        onInsertIcon={vi.fn()}
+        charset="led_5x7"
+      />,
+    );
+    const names = Array.from(container.querySelectorAll("[aria-label]")).map((el) => el.getAttribute("aria-label"));
+    expect([container.textContent, ...names].filter((t) => /colour/i.test(t ?? ""))).toEqual([]);
+  });
+
   it("offers text colours, block colours and icons for an LED set, through their own callbacks", () => {
     const onInsert = vi.fn();
     const onInsertTextColor = vi.fn();
@@ -198,7 +212,7 @@ describe("ColorPickerContent with a charset", () => {
         charset="led_3x5"
       />,
     );
-    const textGroup = screen.getByRole("group", { name: "Text colour" });
+    const textGroup = screen.getByRole("group", { name: "Text color" });
     expect(within(textGroup).getAllByRole("button")).toHaveLength(8);
     within(textGroup).getByRole("button", { name: "Red text" }).click();
     expect(onInsertTextColor).toHaveBeenCalledWith("red");
@@ -210,7 +224,7 @@ describe("ColorPickerContent with a charset", () => {
     expect(within(textGroup).getByRole("button", { name: "Red text" }).querySelectorAll("svg [stroke]")).toHaveLength(
       0,
     );
-    const blockGroup = screen.getByRole("group", { name: "Block colour" });
+    const blockGroup = screen.getByRole("group", { name: "Block color" });
     // Seven lit colours: a black block is an unlit cell.
     expect(within(blockGroup).getAllByRole("button")).toHaveLength(7);
     expect(within(blockGroup).queryByRole("button", { name: /^Black/ })).toBeNull();
@@ -257,8 +271,8 @@ describe("ColorPickerContent with a charset", () => {
       />,
     );
     expect(screen.getByRole("listbox")).toHaveAttribute("data-charset", "acme_sign_v1");
-    expect(screen.queryByRole("group", { name: "Text colour" })).toBeNull();
-    expect(screen.getByRole("group", { name: "Block colour" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Text color" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Block color" })).toBeInTheDocument();
     // No ° and no ♥ in the set: nothing for a code-62 button to insert.
     expect(screen.queryByRole("option", { name: /character$/ })).toBeNull();
     const icons = within(screen.getByRole("group", { name: "Icons" })).getAllByRole("button");
