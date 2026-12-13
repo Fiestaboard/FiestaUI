@@ -105,6 +105,13 @@ describe("L1-1: a space is a space", () => {
   });
 });
 
+describe("L1-1: a page saved with U+00A0 spaces", () => {
+  it("opens with no cell marked: a U+00A0 draws as the blank a space is", async () => {
+    const { textbox } = await mount({ value: "Good\u00a0morning\u00a0all" });
+    expect(textbox.querySelectorAll(".charset-warning")).toHaveLength(0);
+  });
+});
+
 describe("L1-2: the board's rows are the template's rows", () => {
   it("counts an empty page as zero used lines", async () => {
     await mount({ value: "" });
@@ -135,12 +142,33 @@ describe("L1-2: the board's rows are the template's rows", () => {
     expect(usedText(lastValue(onChange))).toBe("HI\nYO\nTHREE");
   });
 
+  it("keeps the board's rows after everything is selected and deleted", async () => {
+    const { textbox, onChange } = await mount({ value: "A\nB\nC", boardLines: 3 });
+    textbox.focus();
+    const user = userEvent.setup();
+    await caretAfter(textbox, "A");
+    await user.keyboard("{Control>}a{/Control}{Delete}");
+    expect(textbox.querySelectorAll("p br")).toHaveLength(2);
+    expect(lastValue(onChange)).toBe("\n\n");
+  });
+
+  it("clears the last-row message after four seconds", async () => {
+    const { textbox } = await mount({ value: "A\nB\nC", boardLines: 3 });
+    await caretAfter(textbox, "C", 3);
+    await userEvent.setup().keyboard("{Enter}");
+    expect(screen.getByText("Row 3 is the last row on the board")).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 4100));
+    });
+    expect(screen.queryByText("Row 3 is the last row on the board")).toBeNull();
+  }, 10000);
+
   it("adds nothing for Enter at the end of the board's last row, and says so", async () => {
     const { textbox, onChange } = await mount({ value: "A\nB\nC", boardLines: 3 });
     await caretAfter(textbox, "C", 3);
     await userEvent.setup().keyboard("{Enter}");
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText("Line 3 is the board's last line")).toBeInTheDocument();
+    expect(screen.getByText("Row 3 is the last row on the board")).toBeInTheDocument();
   });
 });
 
@@ -171,5 +199,93 @@ describe("L1-9: a text colour with nothing selected", () => {
     await user.click(screen.getByRole("button", { name: "Colors" }));
     expect(screen.getByRole("button", { name: "Red text" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Blue text" })).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("L1-9: ending and showing a waiting colour", () => {
+  async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole("button", { name: "Colors" }));
+    await user.click(screen.getByRole("button", { name }));
+    await settle();
+  }
+
+  it("ends a colour started with nothing selected when it is picked again", async () => {
+    const { textbox, onChange } = await mount({ value: "" });
+    await caretAfter(textbox, "");
+    const user = userEvent.setup();
+    await pick(user, "Red text");
+    await user.keyboard("RED");
+    await pick(user, "Red text");
+    await user.keyboard(" plain");
+    expect(usedText(lastValue(onChange))).toBe("{{red:RED}} plain");
+  });
+
+  it("shows a waiting block colour pressed", async () => {
+    const { textbox } = await mount({ value: "" });
+    await caretAfter(textbox, "");
+    const user = userEvent.setup();
+    await pick(user, "Red block");
+    await user.click(screen.getByRole("button", { name: "Colors" }));
+    expect(screen.getByRole("button", { name: "Red block" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Blue block" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("says a text colour applies to what is typed next when nothing is selected", async () => {
+    const { textbox } = await mount({ value: "HOT" });
+    await caretAfter(textbox, "");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Colors" }));
+    expect(screen.getByText("Colors what you type next")).toBeInTheDocument();
+  });
+
+  it("says a text colour applies to the selection when there is one", async () => {
+    const { textbox } = await mount({ value: "HOT" });
+    textbox.focus();
+    const t = Array.from(textbox.querySelector("p")!.childNodes).find((n) => n.textContent?.includes("HOT")) as Text;
+    const range = document.createRange();
+    range.setStart(t, t.data.indexOf("HOT"));
+    range.setEnd(t, t.data.indexOf("HOT") + 3);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    await act(async () => {
+      document.dispatchEvent(new Event("selectionchange"));
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Colors" }));
+    expect(screen.getByText("Colors the selected text")).toBeInTheDocument();
+  });
+});
+
+describe("pasting several lines", () => {
+  async function paste(textbox: HTMLElement, text: string) {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", {
+      value: {
+        getData: (type: string) => (type === "text/plain" ? text : ""),
+        types: ["text/plain"],
+        items: [],
+        files: [],
+      },
+    });
+    await act(async () => {
+      textbox.dispatchEvent(event);
+      await new Promise((r) => setTimeout(r, 40));
+    });
+  }
+
+  it("puts each pasted line on its own row, keeping the board's rows", async () => {
+    const { textbox, onChange } = await mount({ value: "" });
+    await caretAfter(textbox, "");
+    await paste(textbox, "ONE\r\nTWO\nTHREE");
+    const value = lastValue(onChange) ?? "";
+    expect(usedText(value)).toBe("ONE\nTWO\nTHREE");
+    expect(value.split("\n")).toHaveLength(13);
+  });
+
+  it("parses the template forms on each pasted line", async () => {
+    const { textbox, onChange } = await mount({ value: "" });
+    await caretAfter(textbox, "");
+    await paste(textbox, "{{weather.temperature}}\n{{red:HOT}}");
+    expect(usedText(lastValue(onChange))).toBe("{{weather.temperature}}\n{{red:HOT}}");
+    expect(textbox.querySelectorAll(".charset-warning")).toHaveLength(0);
   });
 });

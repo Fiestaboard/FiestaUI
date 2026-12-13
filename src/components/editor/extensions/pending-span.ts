@@ -11,6 +11,10 @@
  * trips included, wraps the next typed text in the span, and is dropped when
  * the caret moves elsewhere. Once typed, the span's mark is inclusive, so
  * the rest of the word keeps the colour as it would after a selection.
+ *
+ * Ending a colour needs the same care: inside a span, picking its colour
+ * again leaves a pending `"plain"`, so the next typed text is written
+ * without the span rather than extending it (FABLE-UI-455 must-fix 1).
  */
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
@@ -18,8 +22,11 @@ import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import type { ColorSpanAttrs } from "../utils/serialization";
 import { COLOR_SPAN_MARK } from "../utils/serialization";
 
+/** A span to start, `"plain"` to end the one the caret is in, or nothing waiting. */
+export type PendingSpanAttrs = ColorSpanAttrs | "plain";
+
 interface PendingSpanState {
-  attrs: ColorSpanAttrs | null;
+  attrs: PendingSpanAttrs | null;
   /** The caret position the colour waits at. */
   at: number;
 }
@@ -38,7 +45,7 @@ export const PendingSpan = Extension.create({
         state: {
           init: () => NONE,
           apply: (tr, prev) => {
-            const meta = tr.getMeta(pendingSpanKey) as { attrs: ColorSpanAttrs | null } | undefined;
+            const meta = tr.getMeta(pendingSpanKey) as { attrs: PendingSpanAttrs | null } | undefined;
             if (meta) return meta.attrs ? { attrs: meta.attrs, at: tr.selection.head } : NONE;
             if (!prev.attrs) return prev;
             const at = tr.docChanged ? tr.mapping.map(prev.at) : prev.at;
@@ -52,7 +59,7 @@ export const PendingSpan = Extension.create({
             if (!pending?.attrs || !markType || from !== to || from !== pending.at) return false;
             const tr = view.state.tr.insertText(text, from, to);
             tr.removeMark(from, from + text.length, markType);
-            tr.addMark(from, from + text.length, markType.create(pending.attrs));
+            if (pending.attrs !== "plain") tr.addMark(from, from + text.length, markType.create(pending.attrs));
             view.dispatch(tr.setMeta(pendingSpanKey, { attrs: null }));
             return true;
           },
@@ -63,11 +70,11 @@ export const PendingSpan = Extension.create({
 });
 
 /** Make `attrs` wait at the caret for the next typed text, or drop it (`null`). */
-export function setPendingSpan(tr: Transaction, attrs: ColorSpanAttrs | null): Transaction {
+export function setPendingSpan(tr: Transaction, attrs: PendingSpanAttrs | null): Transaction {
   return tr.setMeta(pendingSpanKey, { attrs });
 }
 
 /** The colour waiting at the caret, if any. */
-export function readPendingSpan(state: { plugins: unknown }): ColorSpanAttrs | null {
+export function readPendingSpan(state: { plugins: unknown }): PendingSpanAttrs | null {
   return pendingSpanKey.getState(state as never)?.attrs ?? null;
 }

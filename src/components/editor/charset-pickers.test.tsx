@@ -198,6 +198,22 @@ describe("ColorPickerContent with a charset", () => {
     expect([container.textContent, ...names].filter((t) => /colour/i.test(t ?? ""))).toEqual([]);
   });
 
+  it("draws a pressed text colour and a pressed block colour unlike their neighbours (LED-WALK-1 L1-9)", () => {
+    render(
+      <ColorPickerContent
+        onInsert={vi.fn()}
+        onInsertTextColor={vi.fn()}
+        onInsertBlockColor={vi.fn()}
+        charset="led_5x7"
+        activeTextColor="red"
+        activeBlockColor={{ color: "black", background: "blue" }}
+      />,
+    );
+    const cls = (name: string) => screen.getByRole("button", { name }).className;
+    expect(cls("Red text")).not.toBe(cls("Blue text"));
+    expect(cls("Blue block")).not.toBe(cls("Red block"));
+  });
+
   it("offers text colours, block colours and icons for an LED set, through their own callbacks", () => {
     const onInsert = vi.fn();
     const onInsertTextColor = vi.fn();

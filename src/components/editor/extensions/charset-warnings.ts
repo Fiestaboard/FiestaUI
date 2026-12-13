@@ -174,7 +174,10 @@ export function collectCharsetWarnings(
         if (ch !== CURSOR_ANCHOR && !syntax.some(([from, to]) => at >= from && at < to)) {
           // The serializer uppercases for every set but a mixed-case one,
           // so that is what the board sees.
-          const value = ch === "❤" ? "♥" : set.mixedCase ? ch : ch.toUpperCase();
+          // A U+00A0 is read as the space it draws as: pages saved before the
+          // editor wrote U+0020 hold them (FABLE-UI-455 must-fix 3), and the
+          // next edit rewrites them (PlainSpaces).
+          const value = ch === "❤" ? "♥" : ch === "\u00a0" ? " " : set.mixedCase ? ch : ch.toUpperCase();
           push(at, at + size, { type: "char", value, ...span });
         }
         offset += size;
