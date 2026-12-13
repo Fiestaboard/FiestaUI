@@ -699,7 +699,10 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
 
           if (from <= pStart) return true;
 
-          if (nb?.isAtom) {
+          // A text node is a leaf, so ProseMirror counts it `isAtom` too: only
+          // a real atom goes whole, or Backspace after a row's last anchor took
+          // the row's whole text run with it.
+          if (nb && !nb.isText && nb.isAtom) {
             view.dispatch(state.tr.delete(from - nb.nodeSize, pos).scrollIntoView());
             return true;
           }
@@ -737,7 +740,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
 
           if (to >= pEnd) return true;
 
-          if (na?.isAtom) {
+          if (na && !na.isText && na.isAtom) {
             view.dispatch(state.tr.delete(pos, to + na.nodeSize).scrollIntoView());
             return true;
           }
