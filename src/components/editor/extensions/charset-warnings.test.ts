@@ -56,3 +56,64 @@ describe("template syntax is not board cells (LED-WALK-1 L1-1)", () => {
     expect(warnings.map((w) => w.token)).toEqual([{ type: "char", value: "{" }]);
   });
 });
+
+describe("block spans on a set with blocks but no colour spans", () => {
+  // A sign that lights a cell behind a letter but cannot colour the letter.
+  const blocksOnly = materializeCharacterSet({
+    id: "blocks_only_v1",
+    label: "Blocks, no colour spans",
+    extends: "led_5x7",
+    colorSpans: false,
+    blockSpans: true,
+  });
+  const spanDoc = (color: string, background: string | null) =>
+    schema.node("doc", null, [
+      schema.node("paragraph", null, [schema.text("A", [schema.mark(COLOR_SPAN_MARK, { color, background })])]),
+    ]);
+
+  it("does not warn about an unlit (black) letter on a block: nothing visible is lost", () => {
+    expect(collectCharsetWarnings(spanDoc("black", "red"), blocksOnly)).toEqual([]);
+  });
+
+  it("does not warn about black given as its code, 70", () => {
+    expect(collectCharsetWarnings(spanDoc("70", "red"), blocksOnly)).toEqual([]);
+  });
+
+  it("warns that a coloured letter on a block loses its colour", () => {
+    const warnings = collectCharsetWarnings(spanDoc("green", "red"), blocksOnly);
+    expect(warnings.map((w) => w.reason)).toEqual(["colorSpan"]);
+    expect(warnings[0].fallback).toEqual({ type: "char", value: "A", background: "red" });
+  });
+});
+
+describe("characters as the board receives them", () => {
+  const docOf = (text: string) => schema.node("doc", null, [schema.node("paragraph", null, [schema.text(text)])]);
+
+  it("an unterminated {{ is not template syntax, so its braces are still cells", () => {
+    const ticker = materializeCharacterSet(TICKER_MONO_CHARSET);
+    const warnings = collectCharsetWarnings(docOf("A {{B"), ticker);
+    expect(warnings.map((w) => w.token)).toEqual([
+      { type: "char", value: "{" },
+      { type: "char", value: "{" },
+    ]);
+  });
+
+  it("checks an upper-case set against the upper-cased letter the serializer sends", () => {
+    const ticker = materializeCharacterSet(TICKER_MONO_CHARSET);
+    expect(collectCharsetWarnings(docOf("abc"), ticker)).toEqual([]);
+  });
+
+  it("reads ❤ as the ♥ the board draws", () => {
+    const ticker = materializeCharacterSet(TICKER_MONO_CHARSET);
+    expect(collectCharsetWarnings(docOf("❤"), ticker)).toEqual([]);
+  });
+
+  it("reads a U+00A0 from a page saved before #455 as a space", () => {
+    const led = resolveCharacterSet("led_5x7");
+    expect(collectCharsetWarnings(docOf("A B"), led)).toEqual([]);
+  });
+
+  it("returns nothing without a set", () => {
+    expect(collectCharsetWarnings(docOf("{"), null)).toEqual([]);
+  });
+});
