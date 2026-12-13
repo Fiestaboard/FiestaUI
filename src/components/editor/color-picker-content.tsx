@@ -53,6 +53,10 @@ export interface ColorPickerLabels {
   textColorOptionLabel: (colorName: string) => string;
   /** The black text colour: letters an LED leaves unlit. Kept on purpose. */
   unlitTextColor: string;
+  /** Under the text-color heading when text is selected (Figma 492:81275). */
+  textColorHintSelection: string;
+  /** Under the text-color heading when nothing is selected: the color waits for what is typed. */
+  textColorHintNext: string;
   /** Heading for the block-colour group a set with block spans gets. */
   blockColors: string;
   /** Accessible name for one block-colour button, given the background's display name. */
@@ -84,10 +88,12 @@ export const DEFAULT_COLOR_PICKER_LABELS: ColorPickerLabels = {
   degreeCharacterAriaLabel: "Degree character",
   degreeLabel: "degree",
   insertDegreeTooltip: "Insert degree character",
-  textColors: "Text colour",
+  textColors: "Text color",
+  textColorHintSelection: "Colors the selected text",
+  textColorHintNext: "Colors what you type next",
   textColorOptionLabel: (colorName) => `${colorName} text`,
   unlitTextColor: "Black (unlit on LEDs)",
-  blockColors: "Block colour",
+  blockColors: "Block color",
   blockColorOptionLabel: (colorName) => `${colorName} block`,
   icons: "Icons",
   iconOptionLabel: (iconLabel) => `${iconLabel} icon`,
@@ -134,6 +140,16 @@ export interface ColorPickerContentProps {
    * offered when the set has colour spans; a split-flap set never shows it.
    */
   onInsertTextColor?: (colorName: BoardColorName) => void;
+  /**
+   * The text colour the next typed text takes (a colour waiting at the caret,
+   * or the span the selection is in). Its button is pressed; the others are
+   * not. Unset or `null`: none is.
+   */
+  activeTextColor?: string | null;
+  /** The block span the next typed text takes, or the selection is in; its button is pressed. */
+  activeBlockColor?: BlockColorChoice | null;
+  /** Whether text is selected: picks the hint under the text-color heading. */
+  hasSelection?: boolean;
   /**
    * Receives a block span's colour pair — the letter's colour and the lit
    * cell behind it — for the host to wrap as `{{black/red:` + text + `}}`.
@@ -183,7 +199,14 @@ const GRID_COLS = 4;
 const BLOCK_BACKGROUNDS = COLORS.filter((c) => c !== "black");
 
 /** The classes every button in the set-driven groups shares — a 40px target holding a 30px glyph. */
-const GLYPH_BUTTON_CLASS = "flex h-10 items-center justify-center rounded-md border hover:bg-muted/50 focus-ring";
+const GLYPH_BUTTON_CLASS =
+  "flex h-10 pointer-coarse:h-11 items-center justify-center rounded-md border hover:bg-muted/50 focus-ring";
+/**
+ * A pressed color (the one waiting for the next typed text, or the span the
+ * selection is in) is drawn, not only announced: a foreground ring outside
+ * the border, well over 3:1 against the popover in both themes.
+ */
+const GLYPH_BUTTON_PRESSED_CLASS = "border-foreground ring-2 ring-foreground ring-offset-1 ring-offset-background";
 
 export function ColorPickerContent({
   onInsert,
@@ -191,6 +214,9 @@ export function ColorPickerContent({
   code62Glyph,
   charset,
   onInsertTextColor,
+  activeTextColor = null,
+  activeBlockColor = null,
+  hasSelection = false,
   onInsertBlockColor,
   onInsertIcon,
   labels,
@@ -213,8 +239,18 @@ export function ColorPickerContent({
   // it on `isNote` is the bug FiestaBoard#1657 fixed: a Flagship owner could
   // not insert code 62 from the picker at all. What varies by board is the
   // wording, never whether the affordance exists.
-  const glyph = set?.code62Glyph ?? resolveCode62Glyph(deviceType ?? "flagship", code62Glyph);
+  let glyph = set?.code62Glyph ?? resolveCode62Glyph(deviceType ?? "flagship", code62Glyph);
+  // Code 62 is a flap's slot. A set without one (an LED face) draws `♥` and
+  // `°` as two characters, so the button inserts the one it is named for,
+  // and is named for one the set draws (LED-WALK-1 L1-9: `heart` inserted
+  // `°` and the board drew a degree ring).
+  const flapSlot = !set || set.code62Glyph !== undefined;
+  if (!flapSlot) {
+    if (glyph === "heart" && !charsetHasChar(set, "♥")) glyph = "degree";
+    else if (glyph === "degree" && !charsetHasChar(set, "°")) glyph = "heart";
+  }
   const isHeart = glyph === "heart";
+  const code62Char = !flapSlot && isHeart ? "♥" : "°";
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -336,7 +372,8 @@ export function ColorPickerContent({
                   // Always the "°" character: BOTH glyphs encode to code 62 on
                   // the wire. Which one the flap draws is display-only, so the
                   // inserted token does not change with the wording.
-                  onClick={() => onInsert("°")}
+                  // On a set without the slot, the named glyph itself (above).
+                  onClick={() => onInsert(code62Char)}
                   className={cn(
                     "w-full h-10 rounded-md text-sm font-medium transition-all hover:scale-[1.02] hover:shadow-md",
                     "flex items-center justify-center gap-1.5 focus:outline-none",
@@ -358,7 +395,7 @@ export function ColorPickerContent({
                     always shown, so a host that passes no set gets the same
                     bytes it got before. */}
                   {set ? (
-                    <CharacterGlyph token="°" charset={set} size="sm" height={22} decorative />
+                    <CharacterGlyph token={code62Char} charset={set} size="sm" height={22} decorative />
                   ) : isHeart ? (
                     <Heart className="w-4 h-4 fill-current text-board-red" />
                   ) : (
@@ -390,8 +427,11 @@ export function ColorPickerContent({
           aria-label={l.textColors}
           data-section="text-colors"
         >
-          <Text as="span" className="mb-1 block text-xs text-muted-foreground">
+          <Text as="span" className="block text-xs text-muted-foreground">
             {l.textColors}
+          </Text>
+          <Text as="span" className="mb-1 block text-xs text-muted-foreground" data-slot="text-color-hint">
+            {hasSelection ? l.textColorHintSelection : l.textColorHintNext}
           </Text>
           <Grid cols="4" gap="2" className="w-64" role="presentation">
             {textColors.map((colorName) => {
@@ -403,8 +443,9 @@ export function ColorPickerContent({
                       type="button"
                       aria-label={name}
                       data-text-color={colorName}
+                      aria-pressed={activeTextColor === colorName}
                       onClick={() => onInsertTextColor?.(colorName)}
-                      className={GLYPH_BUTTON_CLASS}
+                      className={cn(GLYPH_BUTTON_CLASS, activeTextColor === colorName && GLYPH_BUTTON_PRESSED_CLASS)}
                     >
                       <CharacterGlyph token={`{${colorName}:A}`} charset={set} height={30} decorative />
                     </button>
@@ -431,6 +472,7 @@ export function ColorPickerContent({
           <Grid cols="4" gap="2" className="w-64" role="presentation">
             {blockColors.map((background) => {
               const name = l.blockColorOptionLabel(l.colorNames[background]);
+              const pressed = activeBlockColor?.background === background && activeBlockColor.color === "black";
               return (
                 <Tooltip key={background}>
                   <TooltipTrigger asChild>
@@ -438,8 +480,9 @@ export function ColorPickerContent({
                       type="button"
                       aria-label={name}
                       data-block-color={background}
+                      aria-pressed={pressed}
                       onClick={() => onInsertBlockColor?.({ color: "black", background })}
-                      className={GLYPH_BUTTON_CLASS}
+                      className={cn(GLYPH_BUTTON_CLASS, pressed && GLYPH_BUTTON_PRESSED_CLASS)}
                     >
                       <CharacterGlyph token={`{black/${background}:A}`} charset={set} height={30} decorative />
                     </button>

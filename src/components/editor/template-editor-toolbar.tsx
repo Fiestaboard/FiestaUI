@@ -51,12 +51,13 @@ import { Text } from "../typography/text";
 import { type BlockColorChoice, ColorPickerContent, type ColorPickerLabels } from "./color-picker-content";
 import type { DeviceType } from "./constants";
 import { DrawCharPickerContent, type DrawCharPickerLabels } from "./draw-char-picker-content";
+import { type PendingSpanAttrs, readPendingSpan, setPendingSpan } from "./extensions/pending-span";
 import { FormattingPickerContent, type FormattingPickerLabels } from "./formatting-picker-content";
 import type { LineAlignment } from "./template-editor";
 import { ToolbarDropdown } from "./toolbar-dropdown";
 import type { DrawBrush } from "./utils/draw-mode";
 import { insertTemplateContent } from "./utils/insertion";
-import { COLOR_SPAN_MARK } from "./utils/serialization";
+import { COLOR_SPAN_MARK, type ColorSpanAttrs } from "./utils/serialization";
 import type {
   PluginDisplayData,
   PluginManifest,
@@ -361,11 +362,66 @@ function TemplateEditorToolbarImpl({
   // selection it becomes the stored mark the next typed text takes), and an
   // icon is an atom inserted at the caret, parsed with the extended markup
   // so `{{icon:sun}}` lands as an icon node rather than a variable.
-  const handleTextColor = (color: BoardColorName) => {
-    editor?.chain().focus().toggleMark(COLOR_SPAN_MARK, { color, background: null }).run();
+  //
+  // With no selection, a stored mark would not survive the popover (focus
+  // going back to the surface resets the selection, which drops it), so the
+  // colour waits at the caret as a pending span instead and wraps what is
+  // typed next (LED-WALK-1 L1-9). Picking the waiting colour again drops it;
+  // inside a span of that colour it still toggles the span off for what
+  // follows, as before.
+  const applySpan = (attrs: ColorSpanAttrs) => {
+    if (!editor) return;
+    const { state } = editor;
+    if (state.selection.empty) {
+      const pending = readPendingSpan(state);
+      const same = (a: PendingSpanAttrs | null | undefined) =>
+        !!a && a !== "plain" && a.color === attrs.color && (a.background ?? null) === attrs.background;
+      const here = state.selection.$from.marks().find((m) => m.type.name === COLOR_SPAN_MARK);
+      const inSame = same(here?.attrs as ColorSpanAttrs | undefined);
+      // Picking the waiting colour drops it. Inside a span of the picked
+      // colour, it ends the span for what is typed next (a pending
+      // "plain"), and picking it again while that waits keeps the span.
+      const next: PendingSpanAttrs | null = same(pending)
+        ? null
+        : inSame
+          ? pending === "plain"
+            ? null
+            : "plain"
+          : attrs;
+      editor
+        .chain()
+        .focus()
+        .command(({ tr }) => {
+          setPendingSpan(tr, next);
+          return true;
+        })
+        .run();
+      return;
+    }
+    editor.chain().focus().toggleMark(COLOR_SPAN_MARK, attrs).run();
   };
-  const handleBlockColor = ({ color, background }: BlockColorChoice) => {
-    editor?.chain().focus().toggleMark(COLOR_SPAN_MARK, { color, background }).run();
+  const handleTextColor = (color: BoardColorName) => applySpan({ color, background: null });
+  const handleBlockColor = ({ color, background }: BlockColorChoice) => applySpan({ color, background });
+  // The text colour the next typed text takes: one waiting at the caret, or
+  // the span the caret or selection is in. Shown pressed in the picker; read
+  // when the picker renders, since setting a pending colour re-renders nothing.
+  const readActiveSpan = (): ColorSpanAttrs | null => {
+    if (!editor || !set) return null;
+    const pending = readPendingSpan(editor.state);
+    if (pending === "plain") return null;
+    if (pending) return pending;
+    const attrs = editor.getAttributes(COLOR_SPAN_MARK) as Partial<ColorSpanAttrs>;
+    return attrs.color ? { color: attrs.color, background: attrs.background ?? null } : null;
+  };
+  const readActiveTextColor = () => {
+    const active = set?.colorSpans ? readActiveSpan() : null;
+    return active && active.background === null ? active.color : null;
+  };
+  const readActiveBlockColor = (): BlockColorChoice | null => {
+    const active = set?.blockSpans ? readActiveSpan() : null;
+    return active && active.background !== null
+      ? ({ color: active.color, background: active.background } as BlockColorChoice)
+      : null;
   };
   const handleIcon = (icon: BoardIconName) => {
     if (editor) insertTemplateContent(editor, `{{icon:${icon}}}`, { extendedMarkup: true });
@@ -915,6 +971,9 @@ function TemplateEditorToolbarImpl({
                     deviceType={deviceType}
                     code62Glyph={code62Glyph}
                     charset={set ?? undefined}
+                    activeTextColor={readActiveTextColor()}
+                    activeBlockColor={readActiveBlockColor()}
+                    hasSelection={editor ? !editor.state.selection.empty : false}
                     onInsertTextColor={
                       set?.colorSpans
                         ? (color) => {

@@ -132,3 +132,21 @@ describe("DrawCharPickerContent code 62", () => {
     expect(screen.getByRole("button", { name: "Heart" })).toBeInTheDocument();
   });
 });
+
+describe("the code-62 button on an LED set (LED-WALK-1 L1-9)", () => {
+  // An LED face draws `♥` and `°` as two characters; code 62 is a flap's
+  // slot, so the button inserts the glyph it is named for.
+  it("inserts a heart when it is named heart", () => {
+    const onInsert = vi.fn();
+    render(<ColorPickerContent onInsert={onInsert} deviceType="flagship" code62Glyph="heart" charset="led_5x7" />);
+    screen.getByRole("option", { name: "Heart character" }).click();
+    expect(onInsert).toHaveBeenCalledWith("♥");
+  });
+
+  it("inserts a degree sign when it is named degree", () => {
+    const onInsert = vi.fn();
+    render(<ColorPickerContent onInsert={onInsert} deviceType="flagship" charset="led_5x7" />);
+    screen.getByRole("option", { name: "Degree character" }).click();
+    expect(onInsert).toHaveBeenCalledWith("°");
+  });
+});
