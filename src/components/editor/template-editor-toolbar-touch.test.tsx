@@ -317,7 +317,7 @@ describe("TemplateEditorToolbar size=touch · LED", () => {
     await user.click(screen.getByRole("button", { name: "Icon" }));
     body = within(sheet()!);
     expect(body.queryByRole("listbox")).toBeNull();
-    expect(body.queryByRole("group", { name: "Text colour" })).toBeNull();
+    expect(body.queryByRole("group", { name: "Text color" })).toBeNull();
     await user.click(body.getByRole("button", { name: "sun icon" }));
     expect(insertTemplateContent).toHaveBeenCalledWith(editor, "{{icon:sun}}", { extendedMarkup: true });
   });

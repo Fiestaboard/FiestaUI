@@ -44,6 +44,8 @@ function fakeEditor({ undo = false, redo = false, selection = false } = {}) {
     can: () => ({ undo: () => state.undo, redo: () => state.redo }),
     chain,
     commands: { focus: () => calls.push("focus") },
+    // No span at the caret: the picker reads it to press the active colour (#455).
+    getAttributes: () => ({}),
     view: { focus: () => {} },
     get state() {
       return { selection: { from: state.from, to: state.to }, doc: { textBetween: () => "GOOD" } };

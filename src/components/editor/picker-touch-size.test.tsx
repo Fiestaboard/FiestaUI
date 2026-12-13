@@ -41,7 +41,7 @@ describe("ColorPickerContent size=touch", () => {
       />,
     );
     expect(screen.queryByRole("listbox")).toBeNull();
-    expect(screen.queryByRole("group", { name: "Text colour" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Text color" })).toBeNull();
     expect(within(screen.getByRole("group", { name: "Icons" })).getAllByRole("button").length).toBeGreaterThan(0);
     unmount();
 
@@ -56,8 +56,8 @@ describe("ColorPickerContent size=touch", () => {
       />,
     );
     expect(screen.getByRole("listbox")).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Text colour" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Block colour" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Text color" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Block color" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Icons" })).toBeNull();
   });
 
