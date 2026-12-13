@@ -15,7 +15,7 @@
  * caret anchors (U+200B); a row holding only anchors is blank.
  */
 import type { Node as PMNode } from "@tiptap/pm/model";
-import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 
 import { CURSOR_ANCHOR } from "../constants";
 
@@ -100,4 +100,38 @@ export function enterTransaction(state: EditorState, boardLines: number): Transa
     if (visible(tr.doc, last + 1, end) === "") tr.delete(last, end);
   }
   return tr.scrollIntoView();
+}
+
+/**
+ * A board template always holds the board's rows, and no blank rows past
+ * them: after an edit, fewer lines than the board get blank rows back at the
+ * bottom (a select-all delete, Backspace joining two), and blank rows after
+ * `max(board rows, last line with content)` come off. The caret stays where
+ * the edit left it. Null when the template already is its rows. Ported from
+ * FiestaBoard's flap editor (FABLE-2689 Must-fix 4); FABLE-UI-455 should-fix 4.
+ */
+export function padToBoardRows(state: EditorState, boardLines: number): Transaction | null {
+  const hardBreak = state.schema.nodes.hardBreak;
+  const paragraph = state.doc.firstChild;
+  if (!hardBreak || !paragraph) return null;
+  const spans = templateLineSpans(state.doc);
+  let lastContent = -1;
+  for (let i = spans.length - 1; i >= 0; i--) {
+    if (visible(state.doc, spans[i].from, spans[i].to) !== "") {
+      lastContent = i;
+      break;
+    }
+  }
+  const keep = Math.max(boardLines, lastContent + 1);
+  if (spans.length > keep) return state.tr.delete(spans[keep - 1].to, 1 + paragraph.content.size);
+  if (spans.length >= boardLines) return null;
+  const { anchor, head } = state.selection;
+  const tr = state.tr;
+  let at = 1 + paragraph.content.size;
+  for (let i = spans.length; i < boardLines; i++) {
+    tr.insert(at, [hardBreak.create(), state.schema.text(CURSOR_ANCHOR + CURSOR_ANCHOR)]);
+    at += 3;
+  }
+  // The rows go in after the caret, never in front of it.
+  return state.selection instanceof TextSelection ? tr.setSelection(TextSelection.create(tr.doc, anchor, head)) : tr;
 }

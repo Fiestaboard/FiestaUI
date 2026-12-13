@@ -54,6 +54,10 @@ export interface ColorPickerLabels {
   textColorOptionLabel: (colorName: string) => string;
   /** The black text colour: letters an LED leaves unlit. Kept on purpose. */
   unlitTextColor: string;
+  /** Under the text-color heading when text is selected (Figma 492:81275). */
+  textColorHintSelection: string;
+  /** Under the text-color heading when nothing is selected: the color waits for what is typed. */
+  textColorHintNext: string;
   /** Heading for the block-colour group a set with block spans gets. */
   blockColors: string;
   /** Accessible name for one block-colour button, given the background's display name. */
@@ -86,6 +90,8 @@ export const DEFAULT_COLOR_PICKER_LABELS: ColorPickerLabels = {
   degreeLabel: "degree",
   insertDegreeTooltip: "Insert degree character",
   textColors: "Text color",
+  textColorHintSelection: "Colors the selected text",
+  textColorHintNext: "Colors what you type next",
   textColorOptionLabel: (colorName) => `${colorName} text`,
   unlitTextColor: "Black (unlit on LEDs)",
   blockColors: "Block color",
@@ -141,6 +147,10 @@ export interface ColorPickerContentProps {
    * not. Unset or `null`: none is.
    */
   activeTextColor?: string | null;
+  /** The block span the next typed text takes, or the selection is in; its button is pressed. */
+  activeBlockColor?: BlockColorChoice | null;
+  /** Whether text is selected: picks the hint under the text-color heading. */
+  hasSelection?: boolean;
   /**
    * Receives a block span's colour pair — the letter's colour and the lit
    * cell behind it — for the host to wrap as `{{black/red:` + text + `}}`.
@@ -228,10 +238,17 @@ const GRID_COLS = 4;
 const BLOCK_BACKGROUNDS = COLORS.filter((c) => c !== "black");
 
 /** The classes every button in the set-driven groups shares — a 40px target holding a 30px glyph. */
-const GLYPH_BUTTON_CLASS = "flex h-10 items-center justify-center rounded-md border hover:bg-muted/50 focus-ring";
+const GLYPH_BUTTON_CLASS =
+  "flex h-10 pointer-coarse:h-11 items-center justify-center rounded-md border hover:bg-muted/50 focus-ring";
 /** …and 48 px at touch. */
 const GLYPH_BUTTON_TOUCH_CLASS =
   "flex h-12 min-w-12 items-center justify-center rounded-md border hover:bg-muted/50 focus-ring";
+/**
+ * A pressed color (the one waiting for the next typed text, or the span the
+ * selection is in) is drawn, not only announced: a foreground ring outside
+ * the border, well over 3:1 against the popover in both themes.
+ */
+const GLYPH_BUTTON_PRESSED_CLASS = "border-foreground ring-2 ring-foreground ring-offset-1 ring-offset-background";
 
 export function ColorPickerContent({
   onInsert,
@@ -240,6 +257,8 @@ export function ColorPickerContent({
   charset,
   onInsertTextColor,
   activeTextColor = null,
+  activeBlockColor = null,
+  hasSelection = false,
   onInsertBlockColor,
   onInsertIcon,
   labels,
@@ -465,8 +484,11 @@ export function ColorPickerContent({
           icon the icon itself. */}
       {set && textColors.length > 0 && (
         <Box className={groupClass} role="group" aria-label={l.textColors} data-section="text-colors">
-          <Text as="span" className="mb-1 block text-xs text-muted-foreground">
+          <Text as="span" className="block text-xs text-muted-foreground">
             {l.textColors}
+          </Text>
+          <Text as="span" className="mb-1 block text-xs text-muted-foreground" data-slot="text-color-hint">
+            {hasSelection ? l.textColorHintSelection : l.textColorHintNext}
           </Text>
           <Grid cols="4" gap="2" className={colorGridClass} role="presentation">
             {textColors.map((colorName) => {
@@ -480,7 +502,7 @@ export function ColorPickerContent({
                       data-text-color={colorName}
                       aria-pressed={activeTextColor === colorName}
                       onClick={() => onInsertTextColor?.(colorName)}
-                      className={glyphButtonClass}
+                      className={cn(glyphButtonClass, activeTextColor === colorName && GLYPH_BUTTON_PRESSED_CLASS)}
                     >
                       <CharacterGlyph token={`{${colorName}:A}`} charset={set} height={30} decorative />
                     </button>
@@ -502,6 +524,7 @@ export function ColorPickerContent({
           <Grid cols="4" gap="2" className={colorGridClass} role="presentation">
             {blockColors.map((background) => {
               const name = l.blockColorOptionLabel(l.colorNames[background]);
+              const pressed = activeBlockColor?.background === background && activeBlockColor.color === "black";
               return (
                 <Tooltip key={background}>
                   <TooltipTrigger asChild>
@@ -509,8 +532,9 @@ export function ColorPickerContent({
                       type="button"
                       aria-label={name}
                       data-block-color={background}
+                      aria-pressed={pressed}
                       onClick={() => onInsertBlockColor?.({ color: "black", background })}
-                      className={glyphButtonClass}
+                      className={cn(glyphButtonClass, pressed && GLYPH_BUTTON_PRESSED_CLASS)}
                     >
                       <CharacterGlyph token={`{black/${background}:A}`} charset={set} height={30} decorative />
                     </button>

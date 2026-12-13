@@ -52,7 +52,7 @@ import { Text } from "../typography/text";
 import { type BlockColorChoice, ColorPickerContent, type ColorPickerLabels } from "./color-picker-content";
 import { CURSOR_ANCHOR, type DeviceType } from "./constants";
 import { DrawCharPickerContent, type DrawCharPickerLabels } from "./draw-char-picker-content";
-import { readPendingSpan, setPendingSpan } from "./extensions/pending-span";
+import { type PendingSpanAttrs, readPendingSpan, setPendingSpan } from "./extensions/pending-span";
 import { FormattingPickerContent, type FormattingPickerLabels } from "./formatting-picker-content";
 import type { LineAlignment } from "./template-editor";
 import {
@@ -517,18 +517,25 @@ function TemplateEditorToolbarImpl({
     const { state } = editor;
     if (state.selection.empty) {
       const pending = readPendingSpan(state);
-      const same = (a: ColorSpanAttrs | null) =>
-        a !== null && a.color === attrs.color && (a.background ?? null) === attrs.background;
+      const same = (a: PendingSpanAttrs | null | undefined) =>
+        !!a && a !== "plain" && a.color === attrs.color && (a.background ?? null) === attrs.background;
       const here = state.selection.$from.marks().find((m) => m.type.name === COLOR_SPAN_MARK);
-      if (!same(pending) && same((here?.attrs as ColorSpanAttrs | undefined) ?? null)) {
-        editor.chain().focus().toggleMark(COLOR_SPAN_MARK, attrs).run();
-        return;
-      }
+      const inSame = same(here?.attrs as ColorSpanAttrs | undefined);
+      // Picking the waiting colour drops it. Inside a span of the picked
+      // colour, it ends the span for what is typed next (a pending
+      // "plain"), and picking it again while that waits keeps the span.
+      const next: PendingSpanAttrs | null = same(pending)
+        ? null
+        : inSame
+          ? pending === "plain"
+            ? null
+            : "plain"
+          : attrs;
       editor
         .chain()
         .focus()
         .command(({ tr }) => {
-          setPendingSpan(tr, same(pending) ? null : attrs);
+          setPendingSpan(tr, next);
           return true;
         })
         .run();
@@ -541,12 +548,23 @@ function TemplateEditorToolbarImpl({
   // The text colour the next typed text takes: one waiting at the caret, or
   // the span the caret or selection is in. Shown pressed in the picker; read
   // when the picker renders, since setting a pending colour re-renders nothing.
-  const readActiveTextColor = () => {
-    if (!editor || !set?.colorSpans) return null;
+  const readActiveSpan = (): ColorSpanAttrs | null => {
+    if (!editor || !set) return null;
     const pending = readPendingSpan(editor.state);
-    if (pending) return pending.background === null ? pending.color : null;
+    if (pending === "plain") return null;
+    if (pending) return pending;
     const attrs = editor.getAttributes(COLOR_SPAN_MARK) as Partial<ColorSpanAttrs>;
-    return attrs.color && !attrs.background ? attrs.color : null;
+    return attrs.color ? { color: attrs.color, background: attrs.background ?? null } : null;
+  };
+  const readActiveTextColor = () => {
+    const active = set?.colorSpans ? readActiveSpan() : null;
+    return active && active.background === null ? active.color : null;
+  };
+  const readActiveBlockColor = (): BlockColorChoice | null => {
+    const active = set?.blockSpans ? readActiveSpan() : null;
+    return active && active.background !== null
+      ? ({ color: active.color, background: active.background } as BlockColorChoice)
+      : null;
   };
   const handleIcon = (icon: BoardIconName) => {
     if (editor) insertTemplateContent(editor, `{{icon:${icon}}}`, { extendedMarkup: true });
@@ -1200,6 +1218,8 @@ function TemplateEditorToolbarImpl({
                     code62Glyph={code62Glyph}
                     charset={set ?? undefined}
                     activeTextColor={readActiveTextColor()}
+                    activeBlockColor={readActiveBlockColor()}
+                    hasSelection={editor ? !editor.state.selection.empty : false}
                     onInsertTextColor={
                       set?.colorSpans
                         ? (color) => {
