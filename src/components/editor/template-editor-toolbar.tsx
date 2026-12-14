@@ -831,6 +831,9 @@ function TemplateEditorToolbarImpl({
           onInsertFormula={insertFormula}
           onTextColor={handleTextColor}
           onBlockColor={handleBlockColor}
+          readActiveTextColor={readActiveTextColor}
+          readActiveBlockColor={readActiveBlockColor}
+          readHasTextSelection={() => (editor ? !editor.state.selection.empty : false)}
           onIcon={handleIcon}
           renderVariables={renderVariableBody}
           hasVariables={Boolean(hasVariables)}

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -252,6 +252,62 @@ describe("L1-9: ending and showing a waiting colour", () => {
     });
     await userEvent.setup().click(screen.getByRole("button", { name: "Colors" }));
     expect(screen.getByText("Colors the selected text")).toBeInTheDocument();
+  });
+});
+
+describe("L1-9 on the touch toolbar's Text color sheet (FABLE-UI-456)", () => {
+  // Alpha's touch bar opens the same picker in a bottom sheet; it must show
+  // the waiting colour pressed and the right hint, as the desktop popover does.
+  const TOUCH = { ...TOOLBAR, size: "touch" as const };
+  const sheet = () => within(document.querySelector<HTMLElement>('[data-slot="sheet-content"]')!);
+  async function pick(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole("button", { name: "Text color" }));
+    await user.click(sheet().getByRole("button", { name }));
+    await settle();
+  }
+
+  it("shows a waiting text colour pressed when the sheet opens again", async () => {
+    const { textbox } = await mount({ value: "", toolbarProps: TOUCH });
+    await caretAfter(textbox, "");
+    const user = userEvent.setup();
+    await pick(user, "Red text");
+    await user.click(screen.getByRole("button", { name: "Text color" }));
+    expect(sheet().getByRole("button", { name: "Red text" })).toHaveAttribute("aria-pressed", "true");
+    expect(sheet().getByRole("button", { name: "Blue text" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows a waiting block colour pressed when the sheet opens again", async () => {
+    const { textbox } = await mount({ value: "", toolbarProps: TOUCH });
+    await caretAfter(textbox, "");
+    const user = userEvent.setup();
+    await pick(user, "Red block");
+    await user.click(screen.getByRole("button", { name: "Text color" }));
+    expect(sheet().getByRole("button", { name: "Red block" })).toHaveAttribute("aria-pressed", "true");
+    expect(sheet().getByRole("button", { name: "Blue block" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("says a text colour applies to what is typed next when nothing is selected", async () => {
+    const { textbox } = await mount({ value: "HOT", toolbarProps: TOUCH });
+    await caretAfter(textbox, "");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Text color" }));
+    expect(sheet().getByText("Colors what you type next")).toBeInTheDocument();
+  });
+
+  it("says a text colour applies to the selection when there is one", async () => {
+    const { textbox } = await mount({ value: "HOT", toolbarProps: TOUCH });
+    textbox.focus();
+    const t = Array.from(textbox.querySelector("p")!.childNodes).find((n) => n.textContent?.includes("HOT")) as Text;
+    const range = document.createRange();
+    range.setStart(t, t.data.indexOf("HOT"));
+    range.setEnd(t, t.data.indexOf("HOT") + 3);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    await act(async () => {
+      document.dispatchEvent(new Event("selectionchange"));
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Text color" }));
+    expect(sheet().getByText("Colors the selected text")).toBeInTheDocument();
   });
 });
 

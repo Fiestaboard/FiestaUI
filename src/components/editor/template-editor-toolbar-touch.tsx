@@ -101,6 +101,15 @@ export interface TouchToolbarProps {
   onInsertFormula: () => void;
   onTextColor: (color: BoardColorName) => void;
   onBlockColor: (choice: BlockColorChoice) => void;
+  /**
+   * Read when the Text color sheet opens, as the desktop popover reads them:
+   * the colour waiting at the caret (or the span it is in) shows pressed, and
+   * the hint says whether a pick colours the selection or what is typed next.
+   * Readers, not values: a waiting colour re-renders nothing (FABLE-UI-456).
+   */
+  readActiveTextColor?: () => string | null;
+  readActiveBlockColor?: () => BlockColorChoice | null;
+  readHasTextSelection?: () => boolean;
   onIcon: (icon: BoardIconName) => void;
   /** The Variables body (the toolbar's lazy picker, or the host's), given the insert-and-close callback. */
   renderVariables: (close: () => void) => ReactNode;
@@ -367,6 +376,9 @@ export function TouchToolbar(props: TouchToolbarProps) {
               deviceType={props.deviceType}
               code62Glyph={props.code62Glyph}
               charset={props.set ?? undefined}
+              activeTextColor={props.readActiveTextColor?.() ?? null}
+              activeBlockColor={props.readActiveBlockColor?.() ?? null}
+              hasSelection={props.readHasTextSelection?.() ?? false}
               onInsertTextColor={
                 props.set?.colorSpans
                   ? (color) => {

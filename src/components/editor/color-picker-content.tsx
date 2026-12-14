@@ -237,7 +237,7 @@ const GRID_COLS = 4;
  */
 const BLOCK_BACKGROUNDS = COLORS.filter((c) => c !== "black");
 
-/** The classes every button in the set-driven groups shares — a 40px target holding a 30px glyph. */
+/** The classes every button in the set-driven groups shares — a 40px target (44px on a coarse pointer) holding a 30px glyph. */
 const GLYPH_BUTTON_CLASS =
   "flex h-10 pointer-coarse:h-11 items-center justify-center rounded-md border hover:bg-muted/50 focus-ring";
 /** …and 48 px at touch. */
