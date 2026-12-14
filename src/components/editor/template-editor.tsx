@@ -33,10 +33,11 @@
  */
 "use client";
 
+import { Extension } from "@tiptap/core";
 import { closeHistory, undoDepth } from "@tiptap/pm/history";
 import type { Slice } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
-import { TextSelection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, type JSONContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { AlignCenter, AlignLeft, AlignRight } from "lucide-react";
@@ -76,6 +77,8 @@ import { FillSpaceNode } from "./extensions/fill-space-node";
 import { FormulaNode } from "./extensions/formula-node";
 import { IconNode } from "./extensions/icon-node";
 import { LineNavigation } from "./extensions/line-navigation";
+import { PendingSpan } from "./extensions/pending-span";
+import { PlainSpaces } from "./extensions/plain-spaces";
 import { SingleParagraphDoc } from "./extensions/single-paragraph-doc";
 import { TrailingNewline } from "./extensions/trailing-newline";
 import { VariableNode } from "./extensions/variable-node";
@@ -88,6 +91,7 @@ import {
   TemplateCanvasRegions,
 } from "./template-canvas-regions";
 import { TemplateEditorToolbar } from "./template-editor-toolbar";
+import { enterIntent, enterTransaction, padToBoardRows, usedLineCount } from "./utils/template-rows";
 export type { TemplateCanvasLabels, TemplateCanvasRegion } from "./template-canvas-regions";
 import type { CellPaint, DrawBrush } from "./utils/draw-mode";
 import { brushToCell } from "./utils/draw-mode";
@@ -146,6 +150,8 @@ export interface TemplateEditorLabels {
   lineCount: (used: number, max: number) => string;
   /** Appended to lineCount when the template has more lines than the board. */
   overLineLimit: (max: number) => string;
+  /** Said when Enter at the end of the board's last row adds nothing; `row` is that row (1-based). */
+  lastRow: (row: number) => string;
   /** `(Line {line})` — 1-based. */
   currentLine: (line: number) => string;
   alignment: string;
@@ -169,6 +175,7 @@ export interface TemplateEditorLabels {
 export const DEFAULT_TEMPLATE_EDITOR_LABELS: TemplateEditorLabels = {
   lineCount: (used, max) => `${used} / ${max} lines`,
   overLineLimit: (max) => ` — exceeds the ${max}-line board limit`,
+  lastRow: (row) => `Row ${row} is the last row on the board`,
   currentLine: (line) => `(Line ${line})`,
   alignment: "Alignment:",
   alignLeft: "Align left",
@@ -528,6 +535,28 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
   const dragStateRef = useRef<{ from: number; to: number } | null>(null);
   // Track line count for validation display
   const [editorLineCount, setEditorLineCount] = useState(() => (value || "").split("\n").length);
+  // The caption counts the rows used, up to the last with content (L1-2).
+  const [usedLines, setUsedLines] = useState(() => usedLineCount((value || "").split("\n")));
+  // Enter at the end of the board's last row: the row it named, until the next edit or caret move.
+  const [lastRowHint, setLastRowHint] = useState<number | null>(null);
+  // Shown for four seconds, as the flap editor does, or until the next edit or caret move.
+  const lastRowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showLastRowRef = useRef((row: number) => {
+    if (lastRowTimer.current) clearTimeout(lastRowTimer.current);
+    setLastRowHint(row);
+    lastRowTimer.current = setTimeout(() => setLastRowHint(null), 4000);
+  });
+  useEffect(() => () => void (lastRowTimer.current && clearTimeout(lastRowTimer.current)), []);
+  // Read inside the editor's mount-time key handler, so a resized board counts.
+  const boardLinesRef = useRef(boardLines);
+  useEffect(() => {
+    boardLinesRef.current = boardLines;
+  }, [boardLines]);
+  // The rows rule applies on a device-aware editor (a set given), read by the same handler.
+  const rowsRuleRef = useRef(set !== null);
+  useEffect(() => {
+    rowsRuleRef.current = set !== null;
+  }, [set]);
   // Actual rendered pixel height of each board line (for gutter alignment)
   const [canvasBlocked, setCanvasBlocked] = useState(false);
   const [lineHeights, setLineHeights] = useState<number[]>(() => Array.from({ length: boardLines }, () => 24));
@@ -572,6 +601,24 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
       ColorSpanMark,
       IconNode,
       CharsetWarnings.configure({ charset: set, labels: charsetWarningsLabels ?? {} }),
+      PlainSpaces,
+      PendingSpan,
+      // The board's rows survive any edit on a device-aware editor (a
+      // select-all delete left one row under a 13-row gutter).
+      Extension.create({
+        name: "boardRows",
+        addProseMirrorPlugins: () => [
+          new Plugin({
+            key: new PluginKey("boardRows"),
+            appendTransaction: (transactions, _old, state) =>
+              rowsRuleRef.current &&
+              transactions.some((tr) => tr.docChanged) &&
+              !transactions.some((tr) => tr.getMeta("preventUpdate"))
+                ? padToBoardRows(state, boardLinesRef.current)
+                : null,
+          }),
+        ],
+      }),
       LineNavigation,
       TrailingNewline,
     ],
@@ -585,10 +632,29 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
         if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
           event.preventDefault();
           if (event.shiftKey) return true; // block Shift-Enter
+          // The board's rows are the template's rows (LED-WALK-1 L1-2): at
+          // the end of a line with a blank row under it the caret moves into
+          // that row; at the end of the board's last row nothing is added.
+          // Device-aware (a set given) only: without one the editor stays
+          // byte-identical to what shipped (template-editor-identity.test).
           const hardBreakType = view.state.schema.nodes.hardBreak;
-          if (hardBreakType) {
-            view.dispatch(view.state.tr.replaceSelectionWith(hardBreakType.create()).scrollIntoView());
+          if (!rowsRuleRef.current) {
+            if (hardBreakType) {
+              view.dispatch(view.state.tr.replaceSelectionWith(hardBreakType.create()).scrollIntoView());
+            }
+            return true;
           }
+          const intent = enterIntent(view.state, boardLinesRef.current);
+          if (intent.kind === "move") {
+            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, intent.to)).scrollIntoView());
+            return true;
+          }
+          if (intent.kind === "lastRow") {
+            showLastRowRef.current(intent.row);
+            return true;
+          }
+          const tr = enterTransaction(view.state, boardLinesRef.current);
+          if (tr) view.dispatch(tr);
           return true;
         }
 
@@ -633,7 +699,10 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
 
           if (from <= pStart) return true;
 
-          if (nb?.isAtom) {
+          // A text node is a leaf, so ProseMirror counts it `isAtom` too: only
+          // a real atom goes whole, or Backspace after a row's last anchor took
+          // the row's whole text run with it.
+          if (nb && !nb.isText && nb.isAtom) {
             view.dispatch(state.tr.delete(from - nb.nodeSize, pos).scrollIntoView());
             return true;
           }
@@ -671,7 +740,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
 
           if (to >= pEnd) return true;
 
-          if (na?.isAtom) {
+          if (na && !na.isText && na.isAtom) {
             view.dispatch(state.tr.delete(pos, to + na.nodeSize).scrollIntoView());
             return true;
           }
@@ -820,7 +889,26 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
         // Check if we're pasting a template string (contains {{ or {)
         // If so, parse it and insert as nodes
         try {
-          const pastedText = event.clipboardData?.getData("text/plain") || "";
+          const pastedText = (event.clipboardData?.getData("text/plain") || "").replace(/\r\n?/g, "\n");
+
+          // Several lines: each on its own row (hardBreaks with the rows'
+          // caret anchors), each line parsed for template forms. The rows
+          // past the board that this pushes down come off (boardRows).
+          if (pastedText.includes("\n") && editorRef.current?.chain) {
+            const nodes: JSONContent[] = [];
+            pastedText.split("\n").forEach((line, i) => {
+              if (i > 0) {
+                nodes.push(
+                  { type: "text", text: CURSOR_ANCHOR },
+                  { type: "hardBreak" },
+                  { type: "text", text: CURSOR_ANCHOR },
+                );
+              }
+              if (line) nodes.push(...parseLineContent(line, markupOptionsRef.current));
+            });
+            editorRef.current.chain().focus().insertContent(nodes).run();
+            return true;
+          }
 
           if (pastedText && (pastedText.includes("{{") || pastedText.match(/\{[a-z]+\}/i))) {
             const nodes = parseLineContent(pastedText, markupOptionsRef.current);
@@ -1019,6 +1107,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
       },
     },
     onSelectionUpdate: ({ editor }) => {
+      setLastRowHint(null);
       setCanvasBlocked(false);
       // Toggle .selected-inline on atom node DOM elements that are inside the
       // current range selection so color tiles etc. get a visible highlight.
@@ -1039,6 +1128,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
       }
     },
     onUpdate: ({ editor }) => {
+      setLastRowHint(null);
       // Skip onChange if we're manually updating wrap (to prevent state overwrite)
       if (isUpdatingWrap.current) {
         return;
@@ -1053,6 +1143,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
       onChange(templateString);
 
       setEditorLineCount(lineCount);
+      setUsedLines(usedLineCount(templateString.split("\n")));
       if (onLineCountChange) {
         onLineCountChange(lineCount);
       }
@@ -1063,6 +1154,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
       const templateString = serializeTemplateSimple(doc, boardLines, markupOptionsRef.current);
       const lineCount = templateString.split("\n").length;
       setEditorLineCount(lineCount);
+      setUsedLines(usedLineCount(templateString.split("\n")));
       if (onLineCountChange) {
         onLineCountChange(lineCount);
       }
@@ -1445,6 +1537,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
 
     const lineCount = (value || "").split("\n").length;
     setEditorLineCount(lineCount);
+    setUsedLines(usedLineCount((value || "").split("\n")));
     if (onLineCountChange) {
       onLineCountChange(lineCount);
     }
@@ -1609,7 +1702,9 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
       ? effectiveWrapEnabled[currentLineIndex] || false
       : false;
 
-  const isOverLineLimit = editorLineCount > boardLines;
+  // A device-aware editor counts the rows used (L1-2); without a set, every row, as shipped.
+  const shownLines = set ? usedLines : editorLineCount;
+  const isOverLineLimit = shownLines > boardLines;
 
   return (
     <Box className={cn("relative", className)}>
@@ -1715,8 +1810,18 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
           weight={isOverLineLimit ? "medium" : "normal"}
           className="mt-1"
         >
-          {l.lineCount(editorLineCount, boardLines)}
+          {l.lineCount(shownLines, boardLines)}
           {isOverLineLimit && l.overLineLimit(boardLines)}
+          {/* Enter at the end of the board's last row adds nothing; this says
+              so, politely, beside the count so nothing below it moves. */}
+          {set && (
+            <>
+              {lastRowHint !== null && <span aria-hidden="true">{" · "}</span>}
+              <Text as="span" size="xs" tone="warning" weight="medium" aria-live="polite" data-slot="last-row-hint">
+                {lastRowHint !== null && l.lastRow(lastRowHint)}
+              </Text>
+            </>
+          )}
         </Text>
 
         {/* Charset warnings summary: the textbox's accessible description.

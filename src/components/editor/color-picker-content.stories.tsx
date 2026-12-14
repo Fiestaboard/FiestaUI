@@ -152,3 +152,37 @@ export const IconsOnly: Story = {
   },
   render: Touch.render,
 };
+
+/**
+ * LED-WALK-1 L1-9: on an LED face `heart` inserts `♥` (the set draws it as
+ * its own character, not a flap's code 62), and the text colour waiting for
+ * the next typed text is pressed.
+ */
+export const LedHeartAndPendingColor: Story = {
+  args: {
+    onInsert: (value) => console.log("insert", value),
+    deviceType: "flagship",
+    code62Glyph: "heart",
+    charset: "led_5x7",
+    activeTextColor: "red",
+    onInsertTextColor: (color) => console.log("text color", color),
+    onInsertBlockColor: (choice) => console.log("block color", choice),
+    onInsertIcon: (icon) => console.log("icon", icon),
+  },
+};
+
+/**
+ * FABLE-UI-455: with text selected the hint reads `Colors the selected text`,
+ * and the block the selection is in is pressed, drawn with a ring.
+ */
+export const LedSelectionInBlock: Story = {
+  args: {
+    onInsert: (value) => console.log("insert", value),
+    charset: "led_5x7",
+    hasSelection: true,
+    activeBlockColor: { color: "black", background: "blue" },
+    onInsertTextColor: (color) => console.log("text color", color),
+    onInsertBlockColor: (choice) => console.log("block color", choice),
+    onInsertIcon: (icon) => console.log("icon", icon),
+  },
+};

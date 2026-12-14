@@ -51,9 +51,11 @@ function fakeEditor({ undo = false, redo = false, selection = false } = {}): Fak
     can: () => ({ undo: () => undo, redo: () => redo }),
     chain,
     commands: { focus: () => calls.push("focus") },
+    // No span at the caret: the Text color sheet reads it to press the active colour.
+    getAttributes: () => ({}),
     view: { focus: () => {} },
     state: {
-      selection: { from: 0, to: selection ? 4 : 0 },
+      selection: { from: 0, to: selection ? 4 : 0, empty: !selection },
       doc: { textBetween: () => "GOOD" },
     },
     on: () => {},
@@ -303,7 +305,9 @@ describe("TemplateEditorToolbar size=touch · LED", () => {
 
   it("Text color paints a colour span; Icon inserts an icon; each sheet shows only its own group", async () => {
     const user = userEvent.setup();
-    const { editor, calls } = fakeEditor();
+    // A selection: the pick paints it (toggleMark). With none, the colour
+    // waits for typed text; template-editor-led-text covers that on a real editor.
+    const { editor, calls } = fakeEditor({ selection: true });
     render(<TemplateEditorToolbar editor={editor} size="touch" charset="led_5x7" />);
     await user.click(screen.getByRole("button", { name: "Text color" }));
     let body = within(sheet()!);
@@ -317,7 +321,7 @@ describe("TemplateEditorToolbar size=touch · LED", () => {
     await user.click(screen.getByRole("button", { name: "Icon" }));
     body = within(sheet()!);
     expect(body.queryByRole("listbox")).toBeNull();
-    expect(body.queryByRole("group", { name: "Text colour" })).toBeNull();
+    expect(body.queryByRole("group", { name: "Text color" })).toBeNull();
     await user.click(body.getByRole("button", { name: "sun icon" }));
     expect(insertTemplateContent).toHaveBeenCalledWith(editor, "{{icon:sun}}", { extendedMarkup: true });
   });
