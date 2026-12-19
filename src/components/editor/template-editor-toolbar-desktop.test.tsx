@@ -85,6 +85,40 @@ describe("TemplateEditorToolbar (default size) · history and clipboard", () => 
     expect(fake.calls).toEqual(["undo", "redo"]);
   });
 
+  it("says why Undo is unavailable when given a reason, and stays inert until it is available", async () => {
+    const user = userEvent.setup();
+    const fake = fakeEditor();
+    render(<TemplateEditorToolbar editor={fake.editor} labels={{ undoDisabledReason: "Nothing to undo" }} />);
+    const undo = screen.getByRole("button", { name: "Undo" });
+    // aria-disabled, not disabled: a disabled button gets no pointer events, so its tooltip never opens.
+    expect(undo).not.toHaveAttribute("disabled");
+    expect(undo).toHaveAttribute("aria-disabled", "true");
+    await user.hover(undo);
+    expect(await screen.findByText("Nothing to undo")).toBeInTheDocument();
+    await user.click(undo);
+    expect(fake.calls).toEqual([]);
+    await user.unhover(undo);
+    fake.state.undo = true;
+    fake.emit("update");
+    expect(undo).not.toHaveAttribute("aria-disabled");
+    await user.click(undo);
+    expect(fake.calls).toEqual(["undo"]);
+  });
+
+  it("keeps an unavailable Redo with a reason in the Tab order, and Enter does nothing", async () => {
+    const user = userEvent.setup();
+    const fake = fakeEditor();
+    render(<TemplateEditorToolbar editor={fake.editor} labels={{ redoDisabledReason: "Nothing to redo" }} />);
+    const redo = screen.getByRole("button", { name: "Redo" });
+    expect(redo).toHaveAttribute("aria-disabled", "true");
+    // Undo has no reason: it keeps the native disabled state.
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+    redo.focus();
+    expect(redo).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(fake.calls).toEqual([]);
+  });
+
   it("cuts and copies the selection through the clipboard API", async () => {
     const clip = mockClipboard();
     const fake = fakeEditor({ selection: true });
