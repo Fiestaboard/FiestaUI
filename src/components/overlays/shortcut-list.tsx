@@ -204,6 +204,13 @@ export interface ShortcutListPopoverProps extends Omit<ShortcutListProps, "class
   sideOffset?: number;
   /** Anchor the popup somewhere other than the trigger (e.g. while the trigger is hidden). */
   anchor?: PopoverContentProps["anchor"];
+  /**
+   * How the popup corrects overflow, as on `PopoverContent`. Pass
+   * `{ side: "none" }` to keep it hanging under a header in a short window: it
+   * then never flips over the content beside it, and the popup's own
+   * `--available-height` cap makes the list scroll instead.
+   */
+  collisionAvoidance?: PopoverContentProps["collisionAvoidance"];
   /** Classes for the popup surface. */
   className?: string;
 }
@@ -231,6 +238,7 @@ function ShortcutListPopover({
   align = "start",
   sideOffset = 8,
   anchor,
+  collisionAvoidance,
   className,
   labels,
   ...listProps
@@ -259,6 +267,7 @@ function ShortcutListPopover({
         align={align}
         sideOffset={sideOffset}
         anchor={anchor ?? fallbackAnchor}
+        collisionAvoidance={collisionAvoidance}
         label={text.title}
         // The dialog itself takes focus, so the list is read first and the
         // close chip only lights up when someone Tabs to it.
