@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useLayoutEffect } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../overlays/dropdown-menu";
 import { InspectorRow } from "./inspector-row";
 
 /** C34 / 04d 171:163203. Every story participates in the light/dark CI matrix. */
@@ -152,4 +153,35 @@ export const LargeText: Story = {
       );
     },
   ],
+};
+
+/**
+ * A row that opens a menu (UX-7-1): the trigger hands the row its own
+ * `onClick`, which runs before `onPress`, so Enter, Space and a pointer all
+ * open the menu and no `onPress` is needed. The play opens it with Enter and
+ * closes it with Escape, returning focus to the row.
+ */
+export const MenuTrigger: Story = {
+  args: { title: "Transition", detail: undefined, value: "Wave", onPress: undefined },
+  render: (args) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <InspectorRow {...args} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem>Wave</DropdownMenuItem>
+        <DropdownMenuItem>Drift</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByRole("button", { name: "Transition Wave" });
+    await expect(row).toHaveAttribute("aria-haspopup", "menu");
+    row.focus();
+    await userEvent.keyboard("{Enter}");
+    const menu = await within(document.body).findByRole("menu");
+    await expect(menu).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+  },
 };
