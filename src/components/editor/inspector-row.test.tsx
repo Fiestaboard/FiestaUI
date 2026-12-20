@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../overlays/dropdown-menu";
 import { InspectorRow } from "./inspector-row";
 
 describe("InspectorRow", () => {
@@ -128,5 +129,63 @@ describe("InspectorRow", () => {
     await user.pointer({ keys: "[/MouseLeft]", target: button });
     expect(button).not.toHaveAttribute("data-press");
     expect(onPress).toHaveBeenCalledOnce();
+  });
+  it("opens a menu as a DropdownMenuTrigger child without an onPress of its own", async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <InspectorRow title="Transition" value="Wave" chevron />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Wave</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    const row = screen.getByRole("button", { name: "Transition Wave" });
+    expect(row).toHaveAttribute("aria-haspopup", "menu");
+    await user.click(row);
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    expect(row).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("opens that menu from the keyboard with Enter", async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <InspectorRow title="Transition" value="Wave" chevron />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Wave</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Transition Wave" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+  });
+
+  it("calls an injected onClick before onPress, and skips onPress when it prevents default", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    const { rerender } = render(
+      <InspectorRow title="Row" onClick={() => calls.push("click")} onPress={() => calls.push("press")} />,
+    );
+    await user.click(screen.getByRole("button"));
+    expect(calls).toEqual(["click", "press"]);
+    rerender(
+      <InspectorRow
+        title="Row"
+        onClick={(event) => {
+          calls.push("click");
+          event.preventDefault();
+        }}
+        onPress={() => calls.push("press")}
+      />,
+    );
+    await user.click(screen.getByRole("button"));
+    expect(calls).toEqual(["click", "press", "click"]);
   });
 });

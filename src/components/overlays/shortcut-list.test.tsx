@@ -3,6 +3,18 @@ import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 
+// Records what ShortcutListPopover hands the kit popup, so prop forwarding is
+// checked against the real PopoverContent (jsdom has no layout to flip in).
+const contentProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
+vi.mock("./popover", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./popover")>();
+  const PopoverContent = (props: React.ComponentProps<typeof actual.PopoverContent>) => {
+    contentProps.last = props as Record<string, unknown>;
+    return <actual.PopoverContent {...props} />;
+  };
+  return { ...actual, PopoverContent };
+});
+
 import { DEFAULT_SHORTCUT_LIST_LABELS, type ShortcutGroup, ShortcutList, ShortcutListPopover } from "./shortcut-list";
 
 /*
@@ -333,6 +345,19 @@ describe("ShortcutListPopover", () => {
     } finally {
       rects.mockRestore();
     }
+  });
+
+  it("forwards collisionAvoidance to the popup, so a host can stop it flipping", async () => {
+    renderPopover({ defaultOpen: true, collisionAvoidance: { side: "none" } });
+    await screen.findByRole("dialog");
+    expect(contentProps.last?.collisionAvoidance).toEqual({ side: "none" });
+  });
+
+  it("leaves collision handling to the kit default when not given", async () => {
+    renderPopover({ defaultOpen: true });
+    await screen.findByRole("dialog");
+    expect(contentProps.last).not.toBeNull();
+    expect(contentProps.last?.collisionAvoidance).toBeUndefined();
   });
 
   it("keeps the trigger's own classes and marks it with a slot", () => {

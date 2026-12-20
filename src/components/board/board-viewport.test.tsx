@@ -303,6 +303,23 @@ describe("BoardViewport: keyboard", () => {
 });
 
 describe("BoardViewport: Fit overview", () => {
+  it("leaves the Tab order at Fit, where it cannot scroll: the pills are the way to Actual size", () => {
+    render(<BoardViewport {...NOTE_ARRAY} defaultMode="fit" />);
+    expect(region()).toHaveAttribute("tabindex", "-1");
+    fireEvent.click(actualButton());
+    expect(region()).toHaveAttribute("tabindex", "0");
+  });
+
+  it("keeps focus on the scroller when F switches it from Actual size to Fit", () => {
+    render(<BoardViewport {...NOTE_ARRAY} />);
+    region().focus();
+    fireEvent.keyDown(region(), { key: "f" });
+    expect(region()).toHaveAttribute("tabindex", "-1");
+    expect(region()).toHaveFocus();
+    fireEvent.keyDown(region(), { key: "f" });
+    expect(region()).toHaveAttribute("tabindex", "0");
+  });
+
   it("scales the board to the slot and labels it an overview below the tile floor", () => {
     render(<BoardViewport {...NOTE_ARRAY} defaultMode="fit" />);
     // 346 / 737 × 13 ≈ 6.2 px tiles: under the 13 px floor.

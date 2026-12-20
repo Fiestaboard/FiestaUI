@@ -19,8 +19,18 @@ interface InspectorRowProps extends Omit<
   value?: React.ReactNode;
   /** Decorative navigation affordance. Default false. */
   chevron?: boolean;
-  /** Activates the entire native button with pointer, Enter or Space. */
-  onPress: React.MouseEventHandler<HTMLButtonElement>;
+  /**
+   * Activates the entire native button with pointer, Enter or Space. Optional
+   * when the row is the child of a trigger (`DropdownMenuTrigger asChild`,
+   * `PopoverTrigger asChild`), which hands it its own `onClick`.
+   */
+  onPress?: React.MouseEventHandler<HTMLButtonElement>;
+  /**
+   * Runs before `onPress`; calling `event.preventDefault()` skips `onPress`.
+   * A trigger parent injects this, so the row can open a menu by pointer and
+   * by keyboard without a wrapper.
+   */
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
 }
 
 /**
@@ -36,6 +46,7 @@ function InspectorRow({
   value,
   chevron = false,
   onPress,
+  onClick,
   className,
   onPointerDown,
   onPointerUp,
@@ -55,7 +66,10 @@ function InspectorRow({
           {...props}
           {...pressStateHandlers({ onPointerDown, onPointerUp, onPointerCancel, onPointerLeave })}
           type="button"
-          onClick={onPress}
+          onClick={(event) => {
+            onClick?.(event);
+            if (!event.defaultPrevented) onPress?.(event);
+          }}
           aria-label={ariaLabel}
           aria-labelledby={
             ariaLabelledBy ??

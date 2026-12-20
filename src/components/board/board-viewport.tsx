@@ -504,7 +504,9 @@ export function BoardViewport({
       <div
         data-slot="board-viewport-bezel"
         className={cn(
-          "relative overflow-hidden border-[3px] has-[[data-slot=board-viewport-scroller]:focus-visible]:ring-2 has-[[data-slot=board-viewport-scroller]:focus-visible]:ring-ring has-[[data-slot=board-viewport-scroller]:focus-visible]:ring-offset-2 has-[[data-slot=board-viewport-scroller]:focus-visible]:ring-offset-background",
+          // The focus ring is an outline, not a ring: a ring is a box-shadow, which
+          // the hero bezel's inline boxShadow overrides, leaving no visible focus.
+          "relative overflow-hidden border-[3px] outline-ring has-[[data-slot=board-viewport-scroller]:focus-visible]:outline-2 has-[[data-slot=board-viewport-scroller]:focus-visible]:outline-offset-2",
           // 07a's StaticBoardDisplay radius (10) on a hero; 02's rounded-xl otherwise.
           hero ? "rounded-lg" : "rounded-xl",
           hug && "mx-auto w-fit max-w-full",
@@ -519,13 +521,16 @@ export function BoardViewport({
             and its keys are what replace the scrollbar it hides: ← → Home End F.
             It is a `region` landmark only while it scrolls; a board that fits is a
             named `group`, so a list of boards does not pile up landmarks. In a
-            list, pass each board its own `labels.region`. */}
+            list, pass each board its own `labels.region`. At Fit it cannot scroll,
+            so it leaves the Tab order (the Fit / Actual size toggle, ours or the
+            host's, is the way back) but stays focusable: F from Actual size keeps
+            focus here instead of dropping it to the body. */}
         <div
           ref={scrollerRef}
           role={overflowing ? "region" : "group"}
           aria-label={labels.region}
           aria-describedby={announced ? indicatorId : undefined}
-          tabIndex={overflowing ? 0 : undefined}
+          tabIndex={scrolling ? 0 : overflowing ? -1 : undefined}
           data-slot="board-viewport-scroller"
           onScroll={onScroll}
           onKeyDown={onKeyDown}
