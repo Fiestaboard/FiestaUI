@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useLayoutEffect } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../overlays/dropdown-menu";
 import { InspectorRow } from "./inspector-row";
 
 /** C34 / 04d 171:163203. Every story participates in the light/dark CI matrix. */
@@ -152,4 +153,41 @@ export const LargeText: Story = {
       );
     },
   ],
+};
+
+/**
+ * A row that opens a menu (UX-7-1): the trigger hands the row its own
+ * `onClick`, which runs before `onPress`, so Enter, Space and a pointer all
+ * open the menu and no `onPress` is needed. The play Tabs to the row, opens
+ * the menu with Enter and closes it with Escape.
+ *
+ * It reaches the row with `userEvent.tab()`, not `row.focus()`: in a real
+ * browser Enter after a programmatic focus does not open the menu even with
+ * the fix, so that play could not tell fixed from broken. `userEvent.type`
+ * clicks first and would pass without the fix.
+ */
+export const MenuTrigger: Story = {
+  args: { title: "Transition", detail: undefined, value: "Wave", onPress: undefined },
+  render: (args) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <InspectorRow {...args} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem>Wave</DropdownMenuItem>
+        <DropdownMenuItem>Drift</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ),
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByRole("button", { name: "Transition Wave" });
+    await expect(row).toHaveAttribute("aria-haspopup", "menu");
+    await userEvent.tab();
+    await expect(row).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    const menu = await within(document.body).findByRole("menu");
+    await expect(menu).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+  },
 };
