@@ -1,5 +1,15 @@
 # @fiestaboard/ui
 
+## 8.17.0-alpha.9
+
+### Patch Changes
+
+- [#458](https://github.com/Fiestaboard/FiestaUI/pull/458) [`13e23bf`](https://github.com/Fiestaboard/FiestaUI/commit/13e23bfd8eda6ac4ef2df1a67345763a62a97fe5) Thanks [@jeffredodd](https://github.com/jeffredodd)! - BoardViewport: at Fit the board is no longer a Tab stop (it cannot scroll; the Fit / Actual size toggle is the way back), and its focus ring is now an outline, so hero bezels with their own shadow show it.
+
+- [#458](https://github.com/Fiestaboard/FiestaUI/pull/458) [`13e23bf`](https://github.com/Fiestaboard/FiestaUI/commit/13e23bfd8eda6ac4ef2df1a67345763a62a97fe5) Thanks [@jeffredodd](https://github.com/jeffredodd)! - InspectorRow works as a menu or popover trigger child: an injected `onClick` runs before `onPress` (now optional), so Enter and Space open the menu too.
+
+- [#459](https://github.com/Fiestaboard/FiestaUI/pull/459) [`d00ddcc`](https://github.com/Fiestaboard/FiestaUI/commit/d00ddcc3a62b96edafbdd310fdd40d8a0f07a5a2) Thanks [@jeffredodd](https://github.com/jeffredodd)! - ShortcutListPopover forwards `collisionAvoidance` to its popup, so a host can keep the list under its header in a short window (it scrolls instead of flipping).
+
 ## 8.17.0-alpha.8
 
 ### Minor Changes
