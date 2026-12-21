@@ -80,42 +80,82 @@ const InventorySectionBlock = ({ section }: { section: InventorySection }) => {
   );
 };
 
-export const AllComponents = () => (
+const InventoryHeader = () => (
+  <div className="border-b pb-6">
+    <h1 className="mb-2 text-4xl font-bold">Component Inventory</h1>
+    <p className="text-muted-foreground max-w-3xl text-sm">
+      Every component <span className="font-mono text-xs">@fiestaboard/ui</span> exports —{" "}
+      {countEntries(INVENTORY_SECTIONS)} of them, grouped the way{" "}
+      <span className="font-mono text-xs">src/components/</span> groups them. The list is a registry, not hand- written
+      prose, and a CI test fails if a component ships without an entry here. Switch theme and season in the toolbar to
+      see the whole system move together.
+    </p>
+    <p className="text-muted-foreground mt-2 max-w-3xl text-xs">
+      The {countEntries(ANIMATED_SECTIONS)} continuously animated components are in the{" "}
+      <span className="font-medium">MotionAndEffects</span> story instead: a free-running animation lands every
+      screenshot on a different frame, which would make this page impossible to diff.
+    </p>
+    <nav aria-label="Sections" className="mt-4 flex flex-wrap gap-2">
+      {STATIC_SECTIONS.map((section) => (
+        <a
+          key={section.id}
+          href={`#inv-section-${section.id}`}
+          className="border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-ring rounded-md border px-2.5 py-1 text-xs transition-colors"
+        >
+          {section.title}
+        </a>
+      ))}
+    </nav>
+  </div>
+);
+
+const InventoryPage = ({ header, sections }: { header: boolean; sections: readonly InventorySection[] }) => (
   <div className="bg-background min-h-screen p-8">
     <div className="mx-auto max-w-7xl space-y-12">
-      <div className="border-b pb-6">
-        <h1 className="mb-2 text-4xl font-bold">Component Inventory</h1>
-        <p className="text-muted-foreground max-w-3xl text-sm">
-          Every component <span className="font-mono text-xs">@fiestaboard/ui</span> exports —{" "}
-          {countEntries(INVENTORY_SECTIONS)} of them, grouped the way{" "}
-          <span className="font-mono text-xs">src/components/</span> groups them. The list is a registry, not hand-
-          written prose, and a CI test fails if a component ships without an entry here. Switch theme and season in the
-          toolbar to see the whole system move together.
-        </p>
-        <p className="text-muted-foreground mt-2 max-w-3xl text-xs">
-          The {countEntries(ANIMATED_SECTIONS)} continuously animated components are in the{" "}
-          <span className="font-medium">MotionAndEffects</span> story instead: a free-running animation lands every
-          screenshot on a different frame, which would make this page impossible to diff.
-        </p>
-        <nav aria-label="Sections" className="mt-4 flex flex-wrap gap-2">
-          {STATIC_SECTIONS.map((section) => (
-            <a
-              key={section.id}
-              href={`#inv-section-${section.id}`}
-              className="border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-ring rounded-md border px-2.5 py-1 text-xs transition-colors"
-            >
-              {section.title}
-            </a>
-          ))}
-        </nav>
-      </div>
-
-      {STATIC_SECTIONS.map((section) => (
+      {header && <InventoryHeader />}
+      {sections.map((section) => (
         <InventorySectionBlock key={section.id} section={section} />
       ))}
     </div>
   </div>
 );
+
+/**
+ * The whole catalogue on one page: the VRT shot and the page to browse.
+ *
+ * `!test`: the Storybook test-runner does not visit it. One smoke test over
+ * ~8,000 nodes, live LED canvases and a full axe scan sat at the runner's
+ * 15 s per-test limit, and failed whenever CI landed on a slow runner (about
+ * half the time there). The same sections are scanned in `SectionsPart1`…
+ * `SectionsPart6` below, a sixth of the page per test. VRT reads Storybook's
+ * index, not test-runner tags, so this page is still shot.
+ */
+export const AllComponents = () => <InventoryPage header sections={STATIC_SECTIONS} />;
+AllComponents.tags = ["!test"];
+
+/*
+ * AllComponents' accessibility coverage, in six parts. Sections are dealt out
+ * by stride (section i goes to part i mod 6 + 1), so a section added to the
+ * registry is scanned with no edit here. Part 1 also carries the page header.
+ * They hold nothing the AllComponents shot lacks, so vrt/skip.json leaves them
+ * out of VRT, and `!autodocs` keeps them off the docs page.
+ */
+const SECTION_PARTS = 6;
+const sectionsPart = (part: number) => STATIC_SECTIONS.filter((_, index) => index % SECTION_PARTS === part - 1);
+const partTags = ["!autodocs"];
+
+export const SectionsPart1 = () => <InventoryPage header sections={sectionsPart(1)} />;
+SectionsPart1.tags = partTags;
+export const SectionsPart2 = () => <InventoryPage header={false} sections={sectionsPart(2)} />;
+SectionsPart2.tags = partTags;
+export const SectionsPart3 = () => <InventoryPage header={false} sections={sectionsPart(3)} />;
+SectionsPart3.tags = partTags;
+export const SectionsPart4 = () => <InventoryPage header={false} sections={sectionsPart(4)} />;
+SectionsPart4.tags = partTags;
+export const SectionsPart5 = () => <InventoryPage header={false} sections={sectionsPart(5)} />;
+SectionsPart5.tags = partTags;
+export const SectionsPart6 = () => <InventoryPage header={false} sections={sectionsPart(6)} />;
+SectionsPart6.tags = partTags;
 
 /**
  * The animated half of the inventory, kept out of `AllComponents` so that one
