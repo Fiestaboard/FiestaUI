@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
 import { Badge, type BadgeProps } from "../feedback/badge";
@@ -47,7 +47,12 @@ export type PreviewStatusProps = Omit<ComponentProps<"div">, "children"> & {
   /** Whether a display shows this page, independent of the current edit. */
   display: PreviewDisplayState;
   displayLabel?: string;
-  message: string;
+  /**
+   * The sentence after the display badge. A node when it carries markup (a
+   * count, a link). It sits inside the polite `role="status"` region, so all
+   * of its text is announced when it changes.
+   */
+  message: ReactNode;
   editState?: EditStateChipProps["state"];
   editStateLabel?: string;
   /** Default: 32 px desktop, 44 px under coarse:. Touch: always at least 44 px. */

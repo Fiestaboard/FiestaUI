@@ -17,6 +17,22 @@ describe("PreviewStatus", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("takes a node as its message, inside the polite status region", () => {
+    render(
+      <PreviewStatus
+        display="scheduled"
+        message={
+          <>
+            Shows on Den TV <strong data-testid="more">+2 more</strong>
+          </>
+        }
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(within(status).getByTestId("more")).toHaveTextContent("+2 more");
+    expect(status.querySelector('[data-slot="preview-status-message"]')).toHaveTextContent("Shows on Den TV +2 more");
+  });
+
   it.each(["unsaved", "draft", "testing", "saved"] as const)(
     "keeps a live display independent of %s edits",
     (editState) => {
