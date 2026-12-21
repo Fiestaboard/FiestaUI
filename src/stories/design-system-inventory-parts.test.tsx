@@ -44,7 +44,9 @@ describe("Foundations/Inventory accessibility parts", () => {
     expect(parts.map((p) => p.headers)).toEqual([1, 0, 0, 0, 0, 0]);
     // Every part scans something: an empty part would be a test that checks nothing.
     for (const p of parts) expect(p.ids.length).toBeGreaterThan(0);
-  });
+    // It renders the whole catalogue twice (once whole, once in parts): 7.9 s
+    // under coverage on CI, past vitest's 5 s default.
+  }, 30_000);
 
   it("keeps AllComponents out of the test-runner and the parts out of the docs page", () => {
     expect(AllComponents.tags).toEqual(["!test"]);
