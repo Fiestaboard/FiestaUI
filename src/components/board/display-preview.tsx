@@ -134,8 +134,12 @@ export interface DisplayPreviewProps {
    *  documents). `cells` are already parsed, so it does not apply to them;
    *  an LED matrix always reads it. */
   extendedMarkup?: boolean;
-  /** Renderer size. Defaults to each renderer's own. */
-  size?: "sm" | "md" | "lg";
+  /**
+   * Renderer size. Defaults to each renderer's own. A number is an LED
+   * matrix's pitch in CSS px per LED (`LedMatrixDisplay`'s `size`); a
+   * split-flap board has no pitch, so it draws at its default size.
+   */
+  size?: "sm" | "md" | "lg" | number;
   /**
    * LED: keep the message's case (`"mixed"`) on a face that carries
    * lowercase, as `LedMatrixDisplay` does; default `"upper"`, the flap's
@@ -382,7 +386,14 @@ export function DisplayPreview({
     const defaultColor = model.appearance?.boardColors?.[0];
     const chosen = applied.board_color;
     const boardType = isBoardColor(chosen) ? chosen : isBoardColor(defaultColor) ? defaultColor : "black";
-    const common = defined({ ...content, ...geometry, size, boardType, code62Glyph, extendedMarkup });
+    const common = defined({
+      ...content,
+      ...geometry,
+      size: typeof size === "number" ? undefined : size,
+      boardType,
+      code62Glyph,
+      extendedMarkup,
+    });
     board =
       animated || (transition !== undefined && transition !== "none") ? (
         <BoardDisplay {...common} {...defined({ announceUpdates })} />

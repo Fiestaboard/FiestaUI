@@ -163,6 +163,15 @@ export interface TemplateEditorToolbarLabels {
   redo: string;
   redoAriaLabel: string;
   /**
+   * Why Undo is unavailable, e.g. "Nothing to undo". Optional: when set, an
+   * unavailable Undo is `aria-disabled` instead of `disabled`, so it stays
+   * hoverable and focusable and its tooltip says this instead of `undo`.
+   * Activating it does nothing. Unset keeps the native disabled button.
+   */
+  undoDisabledReason?: string;
+  /** Why Redo is unavailable, e.g. "Nothing to redo". As `undoDisabledReason`. */
+  redoDisabledReason?: string;
+  /**
    * Accessible names for the draw-mode color swatches, keyed by palette color.
    * Supply all eight; omitted colors fall back to the English default.
    */
@@ -924,7 +933,11 @@ function TemplateEditorToolbarImpl({
               <button
                 type="button"
                 onClick={handleUndo}
-                disabled={!canUndo}
+                // With a reason it stays hoverable and focusable (aria-disabled), so
+                // the tooltip can say why; handleUndo already ignores it. Without one,
+                // the native disabled button as before.
+                disabled={!canUndo && !l.undoDisabledReason}
+                aria-disabled={!canUndo && l.undoDisabledReason ? true : undefined}
                 className={cn(
                   "px-2 py-1.5 transition-colors",
                   canUndo ? "hover:bg-muted/50" : "opacity-60 cursor-not-allowed",
@@ -936,7 +949,7 @@ function TemplateEditorToolbarImpl({
               </button>
             </TooltipTrigger>
             <TooltipContent>
-              <Text>{l.undo}</Text>
+              <Text>{!canUndo && l.undoDisabledReason ? l.undoDisabledReason : l.undo}</Text>
             </TooltipContent>
           </Tooltip>
 
@@ -945,7 +958,11 @@ function TemplateEditorToolbarImpl({
               <button
                 type="button"
                 onClick={handleRedo}
-                disabled={!canRedo}
+                // With a reason it stays hoverable and focusable (aria-disabled), so
+                // the tooltip can say why; handleRedo already ignores it. Without one,
+                // the native disabled button as before.
+                disabled={!canRedo && !l.redoDisabledReason}
+                aria-disabled={!canRedo && l.redoDisabledReason ? true : undefined}
                 className={cn(
                   "px-2 py-1.5 transition-colors",
                   canRedo ? "hover:bg-muted/50" : "opacity-60 cursor-not-allowed",
@@ -956,7 +973,7 @@ function TemplateEditorToolbarImpl({
               </button>
             </TooltipTrigger>
             <TooltipContent>
-              <Text>{l.redo}</Text>
+              <Text>{!canRedo && l.redoDisabledReason ? l.redoDisabledReason : l.redo}</Text>
             </TooltipContent>
           </Tooltip>
         </Flex>

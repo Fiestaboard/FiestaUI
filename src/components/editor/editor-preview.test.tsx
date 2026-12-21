@@ -210,6 +210,25 @@ describe("EditorPreview", () => {
       expect(screen.queryByText(/Flagship/)).toBeNull();
     });
 
+    it("takes a node as its title, joined to the board name, and names the region from it", () => {
+      render(
+        <EditorPreview
+          variant="docked"
+          boardName="Kitchen board"
+          title={
+            <span data-testid="dock-title">
+              Den TV <span aria-hidden="true">(Panel)</span>
+            </span>
+          }
+        >
+          {board}
+        </EditorPreview>,
+      );
+      expect(screen.getByTestId("dock-title")).toBeInTheDocument();
+      expect(screen.queryByText(/\[object Object\]/)).toBeNull();
+      expect(screen.getByRole("region", { name: "Den TV · Kitchen board" })).toBeInTheDocument();
+    });
+
     it("titles itself with the title alone when there is no board name", () => {
       render(<EditorPreview variant="docked">{board}</EditorPreview>);
       expect(screen.getByRole("region", { name: "Live preview" })).toBeInTheDocument();
