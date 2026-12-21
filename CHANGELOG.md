@@ -1,5 +1,15 @@
 # @fiestaboard/ui
 
+## 8.17.0-alpha.10
+
+### Minor Changes
+
+- [#463](https://github.com/Fiestaboard/FiestaUI/pull/463) [`3da8bb7`](https://github.com/Fiestaboard/FiestaUI/commit/3da8bb712417ae6730569ae3d5a8b39b4c957a56) Thanks [@jeffredodd](https://github.com/jeffredodd)! - `EditorPreview`'s `title` and `PreviewStatus`'s `message` accept a React node, not only a string. `DisplayPreview`'s `size` takes a number, an LED matrix's pitch in CSS px as `LedMatrixDisplay` does; a split-flap board given a number now draws at its default size instead of with unsized tiles.
+
+- [#466](https://github.com/Fiestaboard/FiestaUI/pull/466) [`cfe11b3`](https://github.com/Fiestaboard/FiestaUI/commit/cfe11b3d7f10fad243fd70468eef14021df07ad5) Thanks [@jeffredodd](https://github.com/jeffredodd)! - `TemplateEditorToolbar` labels take optional `insertFormulaAriaLabel` and `drawModeActiveAriaLabel`, so those two buttons' tooltips can add a shortcut ("Insert formula (⌘K)") while their accessible names stay plain, as Undo and Redo already do. Unset, one string serves both, as before.
+
+- [#460](https://github.com/Fiestaboard/FiestaUI/pull/460) [`5bd724f`](https://github.com/Fiestaboard/FiestaUI/commit/5bd724f231fc3c1780862088af093322faf28b60) Thanks [@jeffredodd](https://github.com/jeffredodd)! - TemplateEditorToolbar takes optional `undoDisabledReason` / `redoDisabledReason` labels: with one, an unavailable Undo or Redo stays hoverable and focusable (`aria-disabled`) and its tooltip says why, e.g. "Nothing to undo". Without them nothing changes.
+
 ## 8.17.0-alpha.9
 
 ### Patch Changes
