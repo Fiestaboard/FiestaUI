@@ -157,6 +157,12 @@ export interface TemplateEditorToolbarLabels {
   drawMode: string;
   /** …and while it is ON (the button then exits draw mode). */
   drawModeActive: string;
+  /**
+   * Accessible name for the ON toggle when it should differ from
+   * `drawModeActive`, e.g. a tooltip "Exit drawing mode (Esc)" named "Exit
+   * drawing mode", as `undo` / `undoAriaLabel`. Defaults to `drawModeActive`.
+   */
+  drawModeActiveAriaLabel?: string;
   undo: string;
   /** Accessible name for the undo button — the tooltip adds the shortcut. */
   undoAriaLabel: string;
@@ -195,6 +201,12 @@ export interface TemplateEditorToolbarLabels {
   colors: string;
   formatting: string;
   insertFormula: string;
+  /**
+   * Accessible name for Insert formula when it should differ from the
+   * tooltip, `insertFormula` (e.g. one that adds the shortcut), as `undo` /
+   * `undoAriaLabel`. Defaults to `insertFormula`.
+   */
+  insertFormulaAriaLabel?: string;
   /** Accessible name for the wrap toggle (constant); the tooltip states the effect. */
   toggleWrap: string;
   enableWrap: string;
@@ -910,7 +922,7 @@ function TemplateEditorToolbarImpl({
                       "px-2 py-1.5 transition-colors",
                       drawMode ? "bg-primary text-primary-foreground" : "hover:bg-muted/50",
                     )}
-                    aria-label={drawMode ? l.drawModeActive : l.drawMode}
+                    aria-label={drawMode ? (l.drawModeActiveAriaLabel ?? l.drawModeActive) : l.drawMode}
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -1301,7 +1313,7 @@ function TemplateEditorToolbarImpl({
                     "flex items-center gap-1 px-2 py-1.5 rounded-md text-sm font-medium",
                     "hover:bg-muted/50 transition-colors",
                   )}
-                  aria-label={l.insertFormula}
+                  aria-label={l.insertFormulaAriaLabel ?? l.insertFormula}
                 >
                   <SquareFunction className="w-4 h-4" />
                 </button>
