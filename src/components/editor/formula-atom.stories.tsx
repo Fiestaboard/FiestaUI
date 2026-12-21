@@ -40,14 +40,15 @@ const meta = {
       await expect(getComputedStyle(atom).borderTopWidth).toBe("0px");
       // The source shows as written, whatever the host's text-transform (BB-FP-10).
       await expect(getComputedStyle(source).textTransform).toBe("none");
-      await expect(icon.getBoundingClientRect().width).toBe(12);
-      await expect(icon.getBoundingClientRect().height).toBe(12);
+      // Same page-enter rounding as the height above (CI: 11.999996185302734).
+      await expect(icon.getBoundingClientRect().width).toBeCloseTo(12, 4);
+      await expect(icon.getBoundingClientRect().height).toBeCloseTo(12, 4);
       await expect(getComputedStyle(atom).borderRadius).toBe("4px");
       await expect(getComputedStyle(source).fontSize).toBe("12px");
       await expect(getComputedStyle(source).lineHeight).toBe("16px");
       // A value-less atom (NoValue) draws no value segment at all.
       if (value) {
-        await expect(value.getBoundingClientRect().height).toBe(18);
+        await expect(value.getBoundingClientRect().height).toBeCloseTo(18, 4);
         await expect(getComputedStyle(value).borderRadius).toBe("3px");
         await expect(source.getBoundingClientRect().right).toBeLessThanOrEqual(value.getBoundingClientRect().left);
         await expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
@@ -203,7 +204,7 @@ export const ColorResult: Story = {
     await expect(tiles.length).toBe(3);
     for (const tile of tiles) {
       await expect(getComputedStyle(tile).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-      await expect(tile.getBoundingClientRect().height).toBe(12);
+      await expect(tile.getBoundingClientRect().height).toBeCloseTo(12, 4);
     }
     await expect(context.canvasElement.textContent).not.toContain("{66}");
   },
