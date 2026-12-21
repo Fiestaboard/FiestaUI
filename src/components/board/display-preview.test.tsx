@@ -60,6 +60,20 @@ describe("DisplayPreview", () => {
       expect(tiles()).toBe(4 * 20);
     });
 
+    it("passes a numeric size to an LED model as its pitch, and draws a split-flap model at its default size", () => {
+      render(<DisplayPreview model="divoom_pixoo64" message="HELLO" size={3} />);
+      expect(screen.getByRole("img").querySelector("canvas")).toHaveAttribute("width", String(64 * 3));
+      cleanup();
+      // A split-flap board has no pixel pitch: a number means nothing to it, so
+      // it draws as it does with no size rather than with unsized tiles.
+      render(<DisplayPreview model="vestaboard_flagship" message="HELLO" size={3} />);
+      const sized = screen.getByRole("img").innerHTML;
+      expect(sized).not.toContain("undefined");
+      cleanup();
+      render(<DisplayPreview model="vestaboard_flagship" message="HELLO" />);
+      expect(screen.getByRole("img").innerHTML).toBe(sized);
+    });
+
     it("sends a split-flap model to the animated BoardDisplay when a transition is asked for", () => {
       render(<DisplayPreview model="vestaboard_flagship" message="HELLO" transition="flip" />);
       expect(slot()).toBe("board-display");

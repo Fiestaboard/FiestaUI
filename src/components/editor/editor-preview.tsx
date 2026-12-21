@@ -36,8 +36,12 @@ export interface EditorPreviewProps extends Omit<React.ComponentProps<"section">
   variant?: "pane" | "docked";
   /** The board: `ScaledBoardDisplay`, `BoardViewport`, an LED matrix… */
   children: React.ReactNode;
-  /** Defaults to "Live preview". */
-  title?: string;
+  /**
+   * Defaults to "Live preview". A node when the host's title carries markup,
+   * e.g. words that give way to the board's name at narrow widths. It names the
+   * region (`aria-labelledby`), so keep its text the name you want heard.
+   */
+  title?: React.ReactNode;
   /** The target display, e.g. "Kitchen board". The dock reads "Live preview · Kitchen board". */
   boardName?: string;
   /** Pane only: more facts in the mono line after the board name, e.g. "Flagship 22 × 6". */
@@ -169,7 +173,8 @@ function EditorPreview({
         <StatusDot status={dotStatus} size={docked ? "sm" : "md"} />
         {docked ? (
           <div id={titleId} className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-            {boardName ? `${title} · ${boardName}` : title}
+            {title}
+            {boardName ? ` · ${boardName}` : null}
           </div>
         ) : (
           <>
