@@ -432,3 +432,37 @@ describe("TemplateEditorToolbar trailing slot", () => {
     },
   );
 });
+
+describe("TemplateEditorToolbar (default size) · names without the shortcut", () => {
+  // Undo and Redo already split the tooltip (which can carry the chord) from
+  // the accessible name. Insert formula and Exit drawing mode do the same
+  // when given their *AriaLabel; without one, one string serves both, as before.
+  it("names Insert formula plainly while its tooltip carries the shortcut", async () => {
+    const user = userEvent.setup();
+    render(
+      <TemplateEditorToolbar
+        editor={fakeEditor().editor}
+        labels={{ insertFormula: "Insert formula (⌘K)", insertFormulaAriaLabel: "Insert formula" }}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Insert formula" });
+    await user.hover(button);
+    expect(await screen.findByText("Insert formula (⌘K)")).toBeInTheDocument();
+  });
+
+  it("names Exit drawing mode plainly while its tooltip carries the shortcut", async () => {
+    const user = userEvent.setup();
+    render(
+      <TemplateEditorToolbar
+        editor={null}
+        drawMode
+        onDrawModeToggle={() => {}}
+        labels={{ drawModeActive: "Exit drawing mode (Esc)", drawModeActiveAriaLabel: "Exit drawing mode" }}
+      />,
+    );
+    const toggle = screen.getByTestId("draw-mode-toggle");
+    expect(toggle).toHaveAccessibleName("Exit drawing mode");
+    await user.hover(toggle);
+    expect(await screen.findByText("Exit drawing mode (Esc)")).toBeInTheDocument();
+  });
+});
