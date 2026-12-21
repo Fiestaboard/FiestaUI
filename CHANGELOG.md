@@ -1,5 +1,11 @@
 # @fiestaboard/ui
 
+## 8.17.0-alpha.11
+
+### Patch Changes
+
+- [#467](https://github.com/Fiestaboard/FiestaUI/pull/467) [`04767fe`](https://github.com/Fiestaboard/FiestaUI/commit/04767fe55a31a6c13d293f208c189842ad3fbcc1) Thanks [@jeffredodd](https://github.com/jeffredodd)! - `TemplateEditorToolbar`: when Undo or Redo is unavailable and has a reason (`undoDisabledReason` / `redoDisabledReason`), screen readers now hear that reason too, not only sighted users who hover the tooltip.
+
 ## 8.17.0-alpha.10
 
 ### Minor Changes
