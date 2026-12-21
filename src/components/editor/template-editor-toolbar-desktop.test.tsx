@@ -94,7 +94,10 @@ describe("TemplateEditorToolbar (default size) · history and clipboard", () => 
     expect(undo).not.toHaveAttribute("disabled");
     expect(undo).toHaveAttribute("aria-disabled", "true");
     await user.hover(undo);
-    expect(await screen.findByText("Nothing to undo")).toBeInTheDocument();
+    // In the tooltip itself: the reason is also in the page as the button's description.
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent("Nothing to undo"),
+    );
     await user.click(undo);
     expect(fake.calls).toEqual([]);
     await user.unhover(undo);
@@ -117,6 +120,28 @@ describe("TemplateEditorToolbar (default size) · history and clipboard", () => 
     expect(redo).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(fake.calls).toEqual([]);
+  });
+
+  it("gives an unavailable Undo its reason as the accessible description, not only the tooltip", () => {
+    const fake = fakeEditor();
+    render(<TemplateEditorToolbar editor={fake.editor} labels={{ undoDisabledReason: "Nothing to undo" }} />);
+    const undo = screen.getByRole("button", { name: "Undo" });
+    // A screen reader never sees a hover tooltip: the reason has to be in the
+    // button's description for "Undo, dimmed" to say why.
+    expect(undo).toHaveAccessibleDescription("Nothing to undo");
+    act(() => {
+      fake.state.undo = true;
+      fake.emit("update");
+    });
+    expect(undo).toHaveAccessibleDescription("");
+  });
+
+  it("gives an unavailable Redo its reason as the accessible description", () => {
+    const fake = fakeEditor();
+    render(<TemplateEditorToolbar editor={fake.editor} labels={{ redoDisabledReason: "Nothing to redo" }} />);
+    expect(screen.getByRole("button", { name: "Redo" })).toHaveAccessibleDescription("Nothing to redo");
+    // No reason: no description, and the native disabled button as before.
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveAccessibleDescription("");
   });
 
   it("cuts and copies the selection through the clipboard API", async () => {

@@ -32,6 +32,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -656,6 +657,11 @@ function TemplateEditorToolbarImpl({
   // Track undo/redo availability and selection state
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  // An unavailable Undo/Redo with a reason is described by it, so a screen
+  // reader says why too; the tooltip is only for pointer and sighted users.
+  const historyReasonId = useId();
+  const undoReason = !canUndo ? l.undoDisabledReason : undefined;
+  const redoReason = !canRedo ? l.redoDisabledReason : undefined;
   const [hasSelection, setHasSelection] = useState(false);
   // Optimistically enabled: we no longer call `navigator.clipboard.readText()`
   // on mount (it triggers Safari's "Smart Paste" floating affordance near
@@ -949,7 +955,8 @@ function TemplateEditorToolbarImpl({
                 // the tooltip can say why; handleUndo already ignores it. Without one,
                 // the native disabled button as before.
                 disabled={!canUndo && !l.undoDisabledReason}
-                aria-disabled={!canUndo && l.undoDisabledReason ? true : undefined}
+                aria-disabled={undoReason ? true : undefined}
+                aria-describedby={undoReason ? `${historyReasonId}-undo` : undefined}
                 className={cn(
                   "px-2 py-1.5 transition-colors",
                   canUndo ? "hover:bg-muted/50" : "opacity-60 cursor-not-allowed",
@@ -961,7 +968,7 @@ function TemplateEditorToolbarImpl({
               </button>
             </TooltipTrigger>
             <TooltipContent>
-              <Text>{!canUndo && l.undoDisabledReason ? l.undoDisabledReason : l.undo}</Text>
+              <Text>{undoReason ?? l.undo}</Text>
             </TooltipContent>
           </Tooltip>
 
@@ -974,7 +981,8 @@ function TemplateEditorToolbarImpl({
                 // the tooltip can say why; handleRedo already ignores it. Without one,
                 // the native disabled button as before.
                 disabled={!canRedo && !l.redoDisabledReason}
-                aria-disabled={!canRedo && l.redoDisabledReason ? true : undefined}
+                aria-disabled={redoReason ? true : undefined}
+                aria-describedby={redoReason ? `${historyReasonId}-redo` : undefined}
                 className={cn(
                   "px-2 py-1.5 transition-colors",
                   canRedo ? "hover:bg-muted/50" : "opacity-60 cursor-not-allowed",
@@ -985,9 +993,19 @@ function TemplateEditorToolbarImpl({
               </button>
             </TooltipTrigger>
             <TooltipContent>
-              <Text>{!canRedo && l.redoDisabledReason ? l.redoDisabledReason : l.redo}</Text>
+              <Text>{redoReason ?? l.redo}</Text>
             </TooltipContent>
           </Tooltip>
+          {undoReason && (
+            <Text as="span" id={`${historyReasonId}-undo`} className="sr-only">
+              {undoReason}
+            </Text>
+          )}
+          {redoReason && (
+            <Text as="span" id={`${historyReasonId}-redo`} className="sr-only">
+              {redoReason}
+            </Text>
+          )}
         </Flex>
 
         {/* Divider after undo/redo */}
