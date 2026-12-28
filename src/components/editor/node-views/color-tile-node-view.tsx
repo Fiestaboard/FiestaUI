@@ -8,7 +8,7 @@
 import type { ReactNodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
 
-import { BOARD_COLORS, getBoardColor, isValidBoardColor } from "../../../lib/board-colors";
+import { BOARD_COLORS, isValidBoardColor, shownColorName, tileColor } from "../../../lib/board-colors";
 import { cn } from "../../../lib/utils";
 import { Box } from "../../layout/box";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../overlays/tooltip";
@@ -57,7 +57,9 @@ export function ColorTileNodeView({ node, labels }: ColorTileNodeViewProps) {
   //      "toString" cannot resolve to an inherited function (same reasoning as
   //      the null-prototype note in lib/board-colors.ts).
   // The red fallback for genuinely unknown names is the app's behaviour, kept.
-  const bgColor = isValidBoardColor(color) ? getBoardColor(color) : BOARD_COLORS.red;
+  // Drawn and named as the board shows it, through the device's palette.
+  const bgColor = isValidBoardColor(color) ? tileColor(color.toLowerCase(), injected.tileColors) : BOARD_COLORS.red;
+  const shown = isValidBoardColor(color) ? shownColorName(color.toLowerCase(), injected.tileColors) : color;
 
   // Match board display styling with 3D effect
   const boxShadow = `
@@ -114,7 +116,7 @@ export function ColorTileNodeView({ node, labels }: ColorTileNodeViewProps) {
           would inject text-foreground/text-sm classes that could disturb the
           transparent-until-selected geometry. Correctness over coverage. */}
             <span
-              aria-label={l.colorTileAriaLabel(color)}
+              aria-label={l.colorTileAriaLabel(shown)}
               style={{
                 position: "absolute",
                 inset: 0,
@@ -130,7 +132,7 @@ export function ColorTileNodeView({ node, labels }: ColorTileNodeViewProps) {
           </NodeViewWrapper>
         </TooltipTrigger>
         <TooltipContent>
-          <Text>{l.colorTileTooltip(color, code)}</Text>
+          <Text>{l.colorTileTooltip(shown, code)}</Text>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

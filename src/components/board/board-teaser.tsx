@@ -21,7 +21,7 @@ import {
   messageToText,
   parseLine,
 } from "../../lib/board-characters";
-import { resolveColorCode } from "../../lib/board-colors";
+import { LEGACY_WHITE_BOARD_TILE_COLORS, tileColor, type TilePalette } from "../../lib/board-colors";
 import { gapClasses, radiusClasses, sizeClasses, textSizeClasses } from "../../lib/board-metrics";
 import {
   charLeafBevelClass,
@@ -38,7 +38,14 @@ export interface BoardTeaserProps {
   /** Strip width in tiles; the teaser is truncated/padded with blanks to exactly this many. */
   tiles?: number;
   size?: "sm" | "md" | "lg";
+  /** The housing: light or dark tiles, bezel and seams. */
   boardType?: "black" | "white";
+  /**
+   * How the device draws its colour codes, from its model
+   * (`resolveTilePalette`). Unset, `boardType="white"` keeps the old
+   * white-board swap (deprecated: pass the model's palette).
+   */
+  tileColors?: TilePalette;
   /**
    * Which glyph the board this strip stands for draws for code 62. Already
    * resolved by the consumer — a strip is one row with no shape of its own, so
@@ -59,11 +66,13 @@ export const BoardTeaser = memo(function BoardTeaser({
   tiles = 15,
   size = "sm",
   boardType = "black",
+  tileColors,
   code62Glyph = "degree",
   extendedMarkup = true,
   className = "",
 }: BoardTeaserProps) {
   const isWhiteBoard = boardType === "white";
+  const palette = tileColors ?? (isWhiteBoard ? LEGACY_WHITE_BOARD_TILE_COLORS : undefined);
   const tileBg = isWhiteBoard ? "var(--color-board-surface-light)" : "var(--color-board-surface-dark)";
   const textColor = isWhiteBoard ? "var(--color-board-text-on-light)" : "var(--color-board-text-on-dark)";
 
@@ -102,7 +111,7 @@ export const BoardTeaser = memo(function BoardTeaser({
       <div aria-hidden="true" className={`flex ${gapClasses[size]}`}>
         {row.map((token, colIdx) => {
           if (token.type === "color") {
-            const bgColor = resolveColorCode(token.code, isWhiteBoard);
+            const bgColor = tileColor(token.code, palette);
             // sm strips: single div with color — decorative layers are
             // invisible at 14×18px (same simplification as StaticBoardDisplay).
             if (size === "sm") {

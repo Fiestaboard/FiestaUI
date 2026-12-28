@@ -119,13 +119,85 @@ export function isValidBoardColor(value: string): boolean {
 }
 
 /**
- * Resolve color code to hex value, accounting for white board inversion.
- * On white Vestaboard hardware, white (69) and black (70) tiles are swapped.
+ * How a device draws its colour codes, by numeric code (`"63"`–`"71"`) →
+ * `#rrggbb`. A code it leaves out is drawn as named. Comes from the device
+ * model (`appearance.tileColors`, resolved for the board's settings by
+ * `resolveTilePalette`); the kit itself knows no device's quirks.
+ */
+export type TilePalette = Readonly<Record<string, string>>;
+
+/** The numeric code of each colour name, for looking a name up in a palette. */
+const CODE_BY_NAME: Readonly<Record<string, string>> = Object.assign(Object.create(null), {
+  red: "63",
+  orange: "64",
+  yellow: "65",
+  green: "66",
+  blue: "67",
+  violet: "68",
+  purple: "68",
+  white: "69",
+  black: "70",
+  filled: "71",
+});
+
+/**
+ * The palette `boardType="white"` stood for before device models declared
+ * their own: a white Vestaboard draws white (69) as black and black (70) as
+ * white. Only the deprecated fallback uses it; a model says this itself.
+ */
+export const LEGACY_WHITE_BOARD_TILE_COLORS: TilePalette = Object.freeze({
+  "69": BOARD_COLORS.black,
+  "70": BOARD_COLORS.white,
+});
+
+/** Whether two palettes draw every code the same (by content, not identity). */
+export function samePalette(a: TilePalette | undefined, b: TilePalette | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
+}
+
+/** A colour name's numeric code, or the code itself. */
+function numericCode(code: string): string {
+  const lower = code.toLowerCase();
+  return Object.hasOwn(CODE_BY_NAME, lower) ? CODE_BY_NAME[lower] : code;
+}
+
+/**
+ * The colour a tile is drawn in: a numeric code or colour name, through the
+ * device's palette. A code the palette leaves out keeps its own colour; an
+ * unknown code is drawn black, as it always has been.
+ */
+export function tileColor(code: string, palette?: TilePalette): string {
+  const numeric = numericCode(code);
+  if (palette && Object.hasOwn(palette, numeric)) return palette[numeric];
+  return ALL_COLOR_CODES[numeric] || BOARD_COLORS.black;
+}
+
+const NAMES = Object.keys(BOARD_COLORS) as BoardColorName[];
+
+/**
+ * The colour a person sees on the tile, by name — for labels and pickers.
+ * The token's own name, unless the palette draws that code as another board
+ * colour. A palette colour that is not a board colour keeps the token's name.
+ */
+export function shownColorName(code: string, palette?: TilePalette): string {
+  const numeric = numericCode(code);
+  const own = NAMES.find((name) => CODE_BY_NAME[name] === numeric) ?? code;
+  if (!palette || !Object.hasOwn(palette, numeric)) return own;
+  const hex = palette[numeric].toLowerCase();
+  return NAMES.find((name) => BOARD_COLORS[name] === hex) ?? own;
+}
+
+/**
+ * Resolve a colour code to hex, with the old white-board swap.
+ *
+ * @deprecated Pass the device model's palette to {@link tileColor} instead
+ * (`resolveTilePalette(model, { board_color })`). The swap is a Vestaboard
+ * trait the Vestaboard model now declares; this keeps it for callers that
+ * only know `boardType`.
  */
 export function resolveColorCode(code: string, isWhiteBoard: boolean): string {
-  if (isWhiteBoard) {
-    if (code === "69" || code === "white") return BOARD_COLORS.black;
-    if (code === "70" || code === "black") return BOARD_COLORS.white;
-  }
-  return ALL_COLOR_CODES[code] || BOARD_COLORS.black;
+  return tileColor(code, isWhiteBoard ? LEGACY_WHITE_BOARD_TILE_COLORS : undefined);
 }

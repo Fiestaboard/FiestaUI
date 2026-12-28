@@ -6,7 +6,13 @@
 import { ChevronRight, ChevronsLeftRight } from "lucide-react";
 import React from "react";
 
-import { AVAILABLE_COLORS, type BoardColorName, COLOR_DISPLAY } from "../../lib/board-colors";
+import {
+  AVAILABLE_COLORS,
+  type BoardColorName,
+  COLOR_DISPLAY,
+  shownColorName,
+  type TilePalette,
+} from "../../lib/board-colors";
 import { cn } from "../../lib/utils";
 import { Badge } from "../feedback/badge";
 import { Button } from "../forms/button";
@@ -68,9 +74,20 @@ export interface FormattingPickerContentProps {
   formatting?: Record<string, { syntax: string; description?: string }>;
   onInsert: (syntax: string) => void;
   labels?: Partial<FormattingPickerLabels>;
+  /**
+   * How the target device draws its colour codes, from its model
+   * (`resolveTilePalette`). The repeat-colour swatches are drawn and named as
+   * the board shows them; each still inserts its own colour.
+   */
+  tileColors?: TilePalette;
 }
 
-export function FormattingPickerContent({ formatting = {}, onInsert, labels }: FormattingPickerContentProps) {
+export function FormattingPickerContent({
+  formatting = {},
+  onInsert,
+  labels,
+  tileColors,
+}: FormattingPickerContentProps) {
   const l = { ...DEFAULT_FORMATTING_PICKER_LABELS, ...labels };
   const [showRepeatColorPicker, setShowRepeatColorPicker] = React.useState(false);
   const [customChar, setCustomChar] = React.useState("");
@@ -134,31 +151,35 @@ export function FormattingPickerContent({ formatting = {}, onInsert, labels }: F
           </Text>
 
           <Grid cols="4" gap="2" className="mb-3">
-            {AVAILABLE_COLORS.map((colorName) => (
-              <Tooltip key={colorName}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => handleColorSelect(colorName)}
-                    className={cn(
-                      "h-10 rounded-md text-xs font-medium transition-all hover:scale-105 hover:shadow-md",
-                      "flex items-center justify-center",
-                      // Swatch fill and its checked foreground both come from
-                      // lib/board-colors, the same pair BoardDisplay paints —
-                      // see the note in color-picker-content.tsx.
-                      COLOR_DISPLAY[colorName].bg,
-                      COLOR_DISPLAY[colorName].text,
-                    )}
-                    aria-label={l.colorOptionLabel(l.colorNames[colorName])}
-                  >
-                    {l.colorNames[colorName]}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <Text>{l.colorNames[colorName]}</Text>
-                </TooltipContent>
-              </Tooltip>
-            ))}
+            {AVAILABLE_COLORS.map((colorName) => {
+              // Drawn and named as the board shows it; the colour inserted is unchanged.
+              const shown = shownColorName(colorName, tileColors) as BoardColorName;
+              return (
+                <Tooltip key={colorName}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => handleColorSelect(colorName)}
+                      className={cn(
+                        "h-10 rounded-md text-xs font-medium transition-all hover:scale-105 hover:shadow-md",
+                        "flex items-center justify-center",
+                        // Swatch fill and its checked foreground both come from
+                        // lib/board-colors, the same pair BoardDisplay paints —
+                        // see the note in color-picker-content.tsx.
+                        COLOR_DISPLAY[shown].bg,
+                        COLOR_DISPLAY[shown].text,
+                      )}
+                      aria-label={l.colorOptionLabel(l.colorNames[shown])}
+                    >
+                      {l.colorNames[shown]}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <Text>{l.colorNames[shown]}</Text>
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
           </Grid>
 
           {/* Custom String */}

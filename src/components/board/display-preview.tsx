@@ -48,6 +48,7 @@ import { type LedFontId } from "../../lib/led-fonts";
 import { type BoardCellGrid, type LedBlockPadding, type LedLetterCase, type LedTileGap } from "../../lib/led-matrix";
 import { type LedTransitionId } from "../../lib/led-transition-registry";
 import { type LedTransitionSpec } from "../../lib/led-transitions";
+import { resolveTilePalette } from "../../lib/tile-palette";
 import { BoardDisplay } from "./board-display";
 import { LedMatrixDisplay, type LedPixelShape } from "./led-matrix-display";
 import { StaticBoardDisplay } from "./static-board-display";
@@ -317,7 +318,11 @@ export function DisplayPreview({
     const defaultColor = model.appearance?.boardColors?.[0];
     const chosen = applied.board_color;
     const boardType = isBoardColor(chosen) ? chosen : isBoardColor(defaultColor) ? defaultColor : "black";
-    const common = defined({ ...content, ...geometry, size, boardType, code62Glyph, extendedMarkup });
+    // The model says how its colour codes look for the board's settings
+    // (a white Vestaboard swaps white and black); always passed, so a model
+    // that declares nothing draws every code as named.
+    const tileColors = resolveTilePalette(model, { ...applied, board_color: boardType });
+    const common = defined({ ...content, ...geometry, size, boardType, tileColors, code62Glyph, extendedMarkup });
     board =
       animated || (transition !== undefined && transition !== "none") ? (
         <BoardDisplay {...common} {...defined({ announceUpdates })} />
