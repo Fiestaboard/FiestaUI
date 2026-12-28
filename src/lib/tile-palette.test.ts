@@ -40,6 +40,34 @@ describe("resolveTilePalette: what a model says its colour codes look like", () 
     expect(resolveTilePalette(DEVICE_MODELS.vestaboard_flagship, { board_color: "red" })).toEqual({});
   });
 
+  it("returns nothing for a model without appearance options, or no settings", () => {
+    const noOptions: DeviceModel = {
+      ...DEVICE_MODELS.vestaboard_flagship,
+      appearance: { tileColors: { board_color: { white: { "69": "#1a1a1a" } } } },
+    };
+    expect(resolveTilePalette(noOptions, { board_color: "white" })).toEqual({});
+    expect(resolveTilePalette(DEVICE_MODELS.vestaboard_flagship, undefined)).toEqual({});
+  });
+
+  it("merges every applied option, in a stable order whatever order the settings come in", () => {
+    const twoOptions: DeviceModel = {
+      ...DEVICE_MODELS.vestaboard_flagship,
+      id: "two_options",
+      appearance: {
+        options: { board_color: ["black", "white"], tint: ["warm"], zone: ["a"] },
+        tileColors: {
+          board_color: { white: { "69": "#1a1a1a", "70": "#ffffff" } },
+          tint: { warm: { "63": "#ff0000" } },
+          zone: { a: { "64": "#00ff00" } },
+        },
+      },
+    };
+    const forward = resolveTilePalette(twoOptions, { zone: "a", board_color: "white", tint: "warm" });
+    const backward = resolveTilePalette(twoOptions, { tint: "warm", board_color: "white", zone: "a" });
+    expect(forward).toEqual({ "69": "#1a1a1a", "70": "#ffffff", "63": "#ff0000", "64": "#00ff00" });
+    expect(backward).toBe(forward);
+  });
+
   it("returns one frozen palette per model and setting, so memoised boards do not re-render", () => {
     const a = resolveTilePalette(DEVICE_MODELS.vestaboard_flagship, { board_color: "white" });
     const b = resolveTilePalette(DEVICE_MODELS.vestaboard_flagship, { board_color: "white" });
