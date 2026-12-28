@@ -35,6 +35,7 @@ export const FIESTAPANEL_SPLIT_FLAP_MODEL = {
   appearance: {
     boardColors: ["black", "white"],
     options: { board_color: ["black", "white"] },
+    tileColors: { board_color: { white: { "69": "#1a1a1a", "70": "#ffffff" } } },
   },
 } as const;
 

@@ -7,7 +7,13 @@ import { Heart, Thermometer } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { type Code62Glyph, resolveCode62Glyph } from "../../lib/board-characters";
-import { AVAILABLE_COLORS, type BoardColorName, COLOR_DISPLAY } from "../../lib/board-colors";
+import {
+  AVAILABLE_COLORS,
+  type BoardColorName,
+  COLOR_DISPLAY,
+  shownColorName,
+  type TilePalette,
+} from "../../lib/board-colors";
 import type { DeviceType } from "../../lib/board-dimensions";
 import { BOARD_ICONS, type BoardIconName } from "../../lib/board-icons";
 import {
@@ -108,6 +114,12 @@ export interface BlockColorChoice {
 export interface ColorPickerContentProps {
   /** Receives a template color token, e.g. `{{red}}` — or `°` for the Note heart. */
   onInsert: (colorValue: string) => void;
+  /**
+   * How the target device draws its colour codes, from its model
+   * (`resolveTilePalette(model, { board_color })`). Swatches are drawn and
+   * named as the board shows them; each still inserts its own token.
+   */
+  tileColors?: TilePalette;
   deviceType?: DeviceType;
   /**
    * Which glyph the target board's character-code-62 flap draws.
@@ -220,6 +232,7 @@ export function ColorPickerContent({
   onInsertBlockColor,
   onInsertIcon,
   labels,
+  tileColors,
 }: ColorPickerContentProps) {
   const l = { ...DEFAULT_COLOR_PICKER_LABELS, ...labels };
   const set = charset ? resolveCharacterSet(charset) : null;
@@ -331,6 +344,8 @@ export function ColorPickerContent({
         <Grid cols="4" gap="2" className="w-64" role="presentation">
           {COLORS.map((colorName, index) => {
             const isHighlighted = highlightedIndex === index;
+            // Drawn and named as the board shows it; the token is unchanged.
+            const shown = shownColorName(colorName, tileColors) as BoardColorName;
 
             return (
               <Tooltip key={colorName}>
@@ -346,18 +361,18 @@ export function ColorPickerContent({
                       "h-10 rounded-md text-xs font-medium transition-all hover:scale-105 hover:shadow-md",
                       "flex items-center justify-center focus:outline-none",
                       isHighlighted && "ring-2 ring-offset-2 ring-primary scale-105 shadow-md",
-                      COLOR_DISPLAY[colorName].bg,
-                      SWATCH_TEXT_OVERRIDE[colorName] ?? COLOR_DISPLAY[colorName].text,
+                      COLOR_DISPLAY[shown].bg,
+                      SWATCH_TEXT_OVERRIDE[shown] ?? COLOR_DISPLAY[shown].text,
                     )}
-                    aria-label={l.colorOptionLabel(l.colorNames[colorName])}
+                    aria-label={l.colorOptionLabel(l.colorNames[shown])}
                     role="option"
                     aria-selected={isHighlighted}
                   >
-                    {l.colorNames[colorName]}
+                    {l.colorNames[shown]}
                   </button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <Text>{l.colorNames[colorName]}</Text>
+                  <Text>{l.colorNames[shown]}</Text>
                 </TooltipContent>
               </Tooltip>
             );

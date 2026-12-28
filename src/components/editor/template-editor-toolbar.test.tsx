@@ -104,3 +104,54 @@ describe("TemplateEditorToolbar renderVariablePicker", () => {
     expect(screen.queryByText("Host variable picker")).not.toBeInTheDocument();
   });
 });
+
+describe("TemplateEditorToolbar · the device's tile colours", () => {
+  // A white Vestaboard's palette: white (69) shows black, black (70) shows white.
+  const tileColors = { "69": "#1a1a1a", "70": "#ffffff" };
+  const vars: ToolbarTemplateVariables = {
+    variables: {},
+    colors: { red: 63, white: 69, black: 70 },
+    formatting: { fill_space_repeat: { syntax: "{{fill_space_repeat:X}}", description: "Repeat" } },
+  };
+
+  it("the Colors picker shows each tile as the board does and inserts its own token", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorToolbar editor={fakeEditor()} templateVariables={vars} tileColors={tileColors} />);
+    await user.click(screen.getByRole("button", { name: "Colors" }));
+    const panel = within(screen.getByTestId("toolbar-dropdown-panel"));
+    await user.click(panel.getByRole("option", { name: "Black color" }));
+    expect(vi.mocked(insertTemplateContent).mock.lastCall?.[1]).toBe("{{white}}");
+  });
+
+  it("the repeat-colour swatches show each tile as the board does and insert its own token", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorToolbar editor={fakeEditor()} templateVariables={vars} tileColors={tileColors} />);
+    await user.click(screen.getByRole("button", { name: "Formatting" }));
+    const panel = within(screen.getByTestId("toolbar-dropdown-panel"));
+    await user.click(panel.getByRole("button", { name: /fill space repeat/i }));
+    const shownBlack = panel.getByRole("button", { name: "Black color" });
+    expect(shownBlack).toHaveClass("bg-board-black");
+    await user.click(shownBlack);
+    expect(vi.mocked(insertTemplateContent).mock.lastCall?.[1]).toBe("{{fill_space_repeat:white}}");
+  });
+
+  it("draw-mode swatches show each tile as the board will, and keep the token they paint", async () => {
+    const user = userEvent.setup();
+    const onDrawBrushChange = vi.fn();
+    render(
+      <TemplateEditorToolbar
+        editor={fakeEditor()}
+        drawMode
+        onDrawBrushChange={onDrawBrushChange}
+        tileColors={tileColors}
+      />,
+    );
+    const white = screen.getByTestId("draw-color-white");
+    expect(white).toHaveAccessibleName("Black");
+    expect((white.firstElementChild as HTMLElement).style.backgroundColor).toBe("rgb(26, 26, 26)");
+    expect(screen.getByTestId("draw-color-black")).toHaveAccessibleName("White");
+    expect(screen.getByTestId("draw-color-red")).toHaveAccessibleName("Red");
+    await user.click(white);
+    expect(onDrawBrushChange).toHaveBeenCalledWith({ kind: "color", color: "white" });
+  });
+});
