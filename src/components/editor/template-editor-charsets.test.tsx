@@ -80,27 +80,28 @@ describe("charset and deviceModel", () => {
   it("derives the grid from an LED model: the rows its pixels fit in its font", async () => {
     const pixoo = gridOf("divoom_pixoo64");
     const { unmount } = await mount({ value: "HELLO", deviceModel: "divoom_pixoo64" });
-    expect(screen.getByText(`${pixoo.rows} / ${pixoo.rows} lines`)).toBeInTheDocument();
+    // The caption counts the rows used (LED-WALK-1 L1-2); the board's rows are its denominator.
+    expect(screen.getByText(`1 / ${pixoo.rows} lines`)).toBeInTheDocument();
     unmount();
     const awtrix = gridOf("ulanzi_tc001_awtrix");
     expect(awtrix.rows).not.toBe(pixoo.rows);
     await mount({ value: "A", deviceModel: "ulanzi_tc001_awtrix" });
-    expect(screen.getByText(`${awtrix.rows} / ${awtrix.rows} lines`)).toBeInTheDocument();
+    expect(screen.getByText(`1 / ${awtrix.rows} lines`)).toBeInTheDocument();
   });
 
   it("explicit boardLines wins over the model", async () => {
     await mount({ value: "B", deviceModel: "ulanzi_tc001_awtrix", boardLines: 3 });
-    expect(screen.getByText("3 / 3 lines")).toBeInTheDocument();
+    expect(screen.getByText("1 / 3 lines")).toBeInTheDocument();
   });
 
   it("a split-flap model keeps the flap grid and the flap toolbar", async () => {
     await mount({ value: "HI", deviceModel: "vestaboard_note" });
-    expect(screen.getByText("3 / 3 lines")).toBeInTheDocument();
+    expect(screen.getByText("1 / 3 lines")).toBeInTheDocument();
     // A flap set has no spans or icons, so the Colors dropdown is the tile picker only.
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Colors" }));
     expect(screen.getByRole("listbox", { name: "Color picker" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Text colour" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Text color" })).toBeNull();
     expect(screen.queryByRole("group", { name: "Icons" })).toBeNull();
   });
 });
@@ -141,8 +142,8 @@ describe("inserting through the toolbar", () => {
     await mount({ value: "", charset: acme });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Colors" }));
-    expect(screen.queryByRole("group", { name: "Text colour" })).toBeNull();
-    expect(screen.getByRole("group", { name: "Block colour" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Text color" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Block color" })).toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Icons" })).getAllByRole("button")).toHaveLength(3);
   });
 
@@ -293,7 +294,7 @@ describe("unsupported-character warnings", () => {
     const marked = textbox.querySelectorAll(".charset-warning");
     const titles = [...marked].map((el) => el.getAttribute("title"));
     expect(titles).toContain("This board can't draw this character — drawn as blank"); // ° and $
-    expect(titles).toContain("This board can't colour text — drawn without the colour"); // H, O, T
+    expect(titles).toContain("This board can't color text — drawn without the color"); // H, O, T
     expect(titles).toContain("This board has no glyph for this icon — drawn as yellow tile"); // sun
     expect([...marked].map((el) => el.getAttribute("data-charset-issue"))).toEqual(
       expect.arrayContaining(["char", "colorSpan", "icon"]),
@@ -317,8 +318,8 @@ describe("unsupported-character warnings", () => {
     expect(summary).not.toHaveTextContent(/literal|split-flap|coordinated/);
     const titles = [...textbox.querySelectorAll(".charset-warning")].map((el) => el.getAttribute("title"));
     expect(titles).toEqual([
-      "This board can't colour text — drawn without the colour", // H
-      "This board can't colour text — drawn without the colour", // I
+      "This board can't color text — drawn without the color", // H
+      "This board can't color text — drawn without the color", // I
       "This board has no glyph for this icon — drawn as yellow tile", // sun
     ]);
   });

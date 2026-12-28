@@ -466,6 +466,17 @@ export const Pixoo64: Story = {
   args: { value: LED_TEMPLATE, deviceType: undefined, deviceModel: "divoom_pixoo64" },
 };
 
+/**
+ * LED-WALK-1 on a 32 × 13 FiestaPanel (5×7 face): an empty page reads
+ * `0 / 13 lines`, Enter at the end of a line moves into the blank row under
+ * it, and Enter at the end of row 13 adds nothing and says so. Typed spaces
+ * and a typed `{{date_time.time}}` mark no cell; a text color picked with
+ * nothing selected colors what is typed next.
+ */
+export const LedPanelEmpty: Story = {
+  args: { value: "", deviceType: undefined, charset: "led_5x7", boardLines: 13, boardWidth: 32 },
+};
+
 /** A HUB75 64×32 panel in the 5×7 face: 10 × 4 cells, the same forms. */
 export const Hub75: Story = {
   name: "HUB75 64×32",

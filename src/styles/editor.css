@@ -101,7 +101,11 @@
   font-size: 0.875rem;
   letter-spacing: 0;
   line-height: 1.5rem;
-  white-space: nowrap;
+  /* `pre`, never `nowrap`: both keep a row on one line, but `nowrap`
+   * collapses spaces, so a browser types U+00A0 to keep a pressed space
+   * visible, and the board has no such character (LED-WALK-1 L1-1). `pre`
+   * keeps U+0020 as typed, and a run of spaces as wide as the cells it is. */
+  white-space: pre;
   overflow: visible; /* Let content flow naturally, limit via input handling */
   display: block;
 }
