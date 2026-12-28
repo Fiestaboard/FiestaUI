@@ -45,6 +45,7 @@ import type { ComponentProps } from "react";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 
 import type { Code62Glyph } from "../../lib/board-characters";
+import type { TilePalette } from "../../lib/board-colors";
 import { type CharacterSet, type CharacterSetId, resolveCharacterSet } from "../../lib/character-sets";
 import {
   characterSetForModel,
@@ -380,6 +381,12 @@ export interface TemplateEditorProps {
    * note array still needs them. An unknown id throws.
    */
   deviceModel?: DeviceModelRef;
+  /**
+   * How the target device draws its colour codes, from its model
+   * (`resolveTilePalette(model, { board_color })`): colour tiles and the
+   * toolbar's swatches are drawn and named as the board shows them.
+   */
+  tileColors?: TilePalette;
   /** Strings for the per-cell warnings' titles. Read once, when the editor is created. */
   charsetWarningsLabels?: Partial<CharsetWarningsLabels>;
   onSyncFromBoard?: () => void; // Callback to populate template from current board display
@@ -424,6 +431,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
     code62Glyph,
     charset,
     deviceModel,
+    tileColors,
     charsetWarningsLabels,
     onSyncFromBoard,
     syncFromBoardPending = false,
@@ -1723,6 +1731,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
           deviceType={deviceType}
           code62Glyph={code62Glyph}
           charset={set ?? undefined}
+          tileColors={tileColors}
           onSyncFromBoard={onSyncFromBoard}
           syncFromBoardPending={syncFromBoardPending}
           drawMode={drawMode}
@@ -1776,7 +1785,11 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
 
             {/* Editor content */}
             <Box className="relative flex-1 min-w-0" data-canvas-guides={canvasRegions.length > 0 ? "" : undefined}>
-              <NodeViewInjectionProvider {...outerInjection} charset={set ?? outerInjection.charset}>
+              <NodeViewInjectionProvider
+                {...outerInjection}
+                charset={set ?? outerInjection.charset}
+                tileColors={tileColors ?? outerInjection.tileColors}
+              >
                 <EditorContent editor={editor} />
               </NodeViewInjectionProvider>
               {canvasRegions.length > 0 && (

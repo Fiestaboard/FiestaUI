@@ -172,7 +172,7 @@ function numericCode(code: string): string {
 export function tileColor(code: string, palette?: TilePalette): string {
   const numeric = numericCode(code);
   if (palette && Object.hasOwn(palette, numeric)) return palette[numeric];
-  return ALL_COLOR_CODES[code] || BOARD_COLORS.black;
+  return ALL_COLOR_CODES[numeric] || ALL_COLOR_CODES[code] || BOARD_COLORS.black;
 }
 
 const NAMES = Object.keys(BOARD_COLORS) as BoardColorName[];

@@ -530,13 +530,6 @@ function validateCharsetRef(value: unknown, at: string, errors: string[]): void 
 }
 
 /**
- * Check that a value is a well-formed {@link DeviceModel} — the contract a
- * FiestaBoard output plugin's manifest is validated against (mirrored by
- * scripts/ci/tests/fixtures/device-model.schema.json, and tested to agree
- * with it). An embedded `charset` object is validated too; a `charset` id
- * must be a built-in. Pure; never throws.
- */
-/**
  * `appearance.tileColors`: option → value → colour code → `#rrggbb`, for
  * options the model offers and values it allows. The membership rules are
  * the ones the JSON Schema cannot state.
@@ -574,6 +567,13 @@ function tileColorErrors(tileColors: unknown, options: unknown): string[] {
   return errors;
 }
 
+/**
+ * Check that a value is a well-formed {@link DeviceModel} — the contract a
+ * FiestaBoard output plugin's manifest is validated against (mirrored by
+ * scripts/ci/tests/fixtures/device-model.schema.json, and tested to agree
+ * with it). An embedded `charset` object is validated too; a `charset` id
+ * must be a built-in. Pure; never throws.
+ */
 export function validateDeviceModel(json: unknown): ValidationResult {
   const errors: string[] = [];
   if (!isPlainObject(json)) return { ok: false, errors: ["not an object"] };
