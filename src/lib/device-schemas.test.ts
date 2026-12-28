@@ -223,6 +223,34 @@ const DEVICE_TABLE: Array<[string, boolean, () => unknown]> = [
     false,
     () => ({ ...flagship(), appearance: { options: { board_color: "black" } } }),
   ],
+  [
+    "tile colours for an offered option",
+    true,
+    () => ({
+      ...flagship(),
+      appearance: {
+        options: { board_color: ["black", "white"] },
+        tileColors: { board_color: { white: { "69": "#1a1a1a", "70": "#ffffff" } } },
+      },
+    }),
+  ],
+  ["tile colours that are not an object", false, () => ({ ...flagship(), appearance: { tileColors: "swap" } })],
+  [
+    "a tile colour for a code that is not a colour",
+    false,
+    () => ({
+      ...flagship(),
+      appearance: { options: { board_color: ["white"] }, tileColors: { board_color: { white: { "62": "#000000" } } } },
+    }),
+  ],
+  [
+    "a named tile colour",
+    false,
+    () => ({
+      ...flagship(),
+      appearance: { options: { board_color: ["white"] }, tileColors: { board_color: { white: { "69": "black" } } } },
+    }),
+  ],
   ["an unknown legacy device type", false, () => ({ ...flagship(), legacy: { deviceType: "mini" } })],
   ["a non-string legacy preset", false, () => ({ ...pixoo(), legacy: { preset: 64 } })],
   ["the built-in layoutOptions (both gaps, both paddings, today's defaults)", true, pixoo],

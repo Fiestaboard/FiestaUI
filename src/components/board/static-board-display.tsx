@@ -21,7 +21,7 @@ import {
   messageToGrid,
   messageToText,
 } from "../../lib/board-characters";
-import { resolveColorCode } from "../../lib/board-colors";
+import { LEGACY_WHITE_BOARD_TILE_COLORS, tileColor, type TilePalette } from "../../lib/board-colors";
 import { type DeviceType, isNoteArray, NOTE_COLS, NOTE_ROWS, resolveDimensions } from "../../lib/board-dimensions";
 import { gapClasses, paddingClasses, radiusClasses, sizeClasses, textSizeClasses } from "../../lib/board-metrics";
 import {
@@ -46,7 +46,14 @@ export interface StaticBoardDisplayProps {
    */
   cells?: readonly (readonly BoardToken[])[];
   size?: "sm" | "md" | "lg";
+  /** The housing: light or dark tiles, bezel and seams. */
   boardType?: "black" | "white";
+  /**
+   * How the device draws its colour codes, from its model
+   * (`resolveTilePalette`). Unset, `boardType="white"` keeps the old
+   * white-board swap (deprecated: pass the model's palette).
+   */
+  tileColors?: TilePalette;
   deviceType?: DeviceType;
   /** Which glyph this board's code-62 flap carries. Flagship only — Note and
    *  note-array hardware always draw the heart. Defaults to `"degree"`; see
@@ -111,6 +118,7 @@ export const StaticBoardDisplay = memo(function StaticBoardDisplay({
   cells,
   size = "sm",
   boardType = "black",
+  tileColors,
   deviceType = "flagship",
   code62Glyph,
   className = "",
@@ -129,6 +137,7 @@ export const StaticBoardDisplay = memo(function StaticBoardDisplay({
   // panel is one seamless surface even where it crosses a 3×15 boundary.
   const showSeams = isNoteArray(deviceType);
   const isWhiteBoard = boardType === "white";
+  const palette = tileColors ?? (isWhiteBoard ? LEGACY_WHITE_BOARD_TILE_COLORS : undefined);
   const tileBg = isWhiteBoard ? "var(--color-board-surface-light)" : "var(--color-board-surface-dark)";
   const textColor = isWhiteBoard ? "var(--color-board-text-on-light)" : "var(--color-board-text-on-dark)";
 
@@ -248,7 +257,7 @@ export const StaticBoardDisplay = memo(function StaticBoardDisplay({
                     const seamProps = isColSeam ? { "data-note-col-seam": "true" } : {};
 
                     if (token.type === "color") {
-                      const bgColor = resolveColorCode(token.code, isWhiteBoard);
+                      const bgColor = tileColor(token.code, palette);
                       // sm previews: single div with color — decorative layers
                       // (inner shadow, separator line) are invisible at 14×18px.
                       if (size === "sm") {
