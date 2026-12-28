@@ -40,7 +40,7 @@ import {
   resolveCode62Glyph,
   tokensEqual,
 } from "../../lib/board-characters";
-import { resolveColorCode } from "../../lib/board-colors";
+import { LEGACY_WHITE_BOARD_TILE_COLORS, samePalette, tileColor, type TilePalette } from "../../lib/board-colors";
 import { type DeviceType, isNoteArray, NOTE_COLS, NOTE_ROWS, resolveDimensions } from "../../lib/board-dimensions";
 import { gapClasses, paddingClasses, radiusClasses, sizeClasses, textSizeClasses } from "../../lib/board-metrics";
 import { charLeafBevelClass, colorLeafClass, SEAM_CLASS, seamStyle, tileMaterialClass } from "./board-surfaces";
@@ -377,10 +377,13 @@ const StaticTile = memo(function StaticTile({
   token,
   size,
   boardType,
+  palette,
 }: {
   token: BoardToken;
   size: "sm" | "md" | "lg";
   boardType: "black" | "white";
+  /** How the device draws colour codes (see `BoardDisplay`'s `tileColors`). */
+  palette?: TilePalette;
 }) {
   const isWhiteBoard = boardType === "white";
   const tileBg = isWhiteBoard ? "var(--color-board-surface-light)" : "var(--color-board-surface-dark)";
@@ -396,7 +399,7 @@ const StaticTile = memo(function StaticTile({
   const splitLine = <div className={SEAM_CLASS} style={seamStyle[boardType]} />;
 
   if (token.type === "color") {
-    const bgColor = resolveColorCode(token.code, isWhiteBoard);
+    const bgColor = tileColor(token.code, palette);
     const inset = size === "sm" ? "3px 1px 4px" : size === "md" ? "4px 2px 5px" : "5px 2px 6px";
     return (
       <div className={`${sizeClass} relative ${radiusClass} overflow-hidden`} style={{ backgroundColor: tileBg }}>
@@ -438,6 +441,7 @@ const StaticGridRow = memo(function StaticGridRow({
   size,
   gapClass,
   boardType,
+  palette,
   showSeams = false,
   isRowSeam = false,
   seamGap = "6px",
@@ -448,6 +452,7 @@ const StaticGridRow = memo(function StaticGridRow({
   size: "sm" | "md" | "lg";
   gapClass: string;
   boardType: "black" | "white";
+  palette?: TilePalette;
   showSeams?: boolean;
   isRowSeam?: boolean;
   seamGap?: string;
@@ -476,7 +481,7 @@ const StaticGridRow = memo(function StaticGridRow({
             {...(isColSeam ? { "data-note-col-seam": "true" } : {})}
             style={isColSeam ? { marginLeft: seamGap } : undefined}
           >
-            <StaticTile token={token} size={size} boardType={boardType} />
+            <StaticTile token={token} size={size} boardType={boardType} palette={palette} />
           </div>
         );
       })}
@@ -496,6 +501,7 @@ const GridRow = memo(
     size,
     gapClass,
     boardType = "black",
+    palette,
     isAnimating = false,
     animationsEnabled = true,
     flapStepMs,
@@ -512,6 +518,7 @@ const GridRow = memo(
     size: "sm" | "md" | "lg";
     gapClass: string;
     boardType?: "black" | "white";
+    palette?: TilePalette;
     isAnimating?: boolean;
     animationsEnabled?: boolean;
     flapStepMs: number;
@@ -550,6 +557,7 @@ const GridRow = memo(
                 token={token}
                 size={size}
                 boardType={boardType}
+                palette={palette}
                 isAnimating={isAnimating}
                 animationsEnabled={animationsEnabled}
                 flapStepMs={flapStepMs}
@@ -571,6 +579,7 @@ const GridRow = memo(
     if (prevProps.size !== nextProps.size) return false;
     if (prevProps.gapClass !== nextProps.gapClass) return false;
     if (prevProps.boardType !== nextProps.boardType) return false;
+    if (!samePalette(prevProps.palette, nextProps.palette)) return false;
     if (prevProps.isAnimating !== nextProps.isAnimating) return false;
     if (prevProps.animationsEnabled !== nextProps.animationsEnabled) return false;
     if (prevProps.flapStepMs !== nextProps.flapStepMs) return false;
@@ -689,6 +698,7 @@ const CharTile = memo(
     token,
     size = "md",
     boardType = "black",
+    palette,
     isAnimating: rawIsAnimating = false,
     animationsEnabled = true,
     flapStepMs,
@@ -701,6 +711,7 @@ const CharTile = memo(
     token: BoardToken;
     size?: "sm" | "md" | "lg";
     boardType?: "black" | "white";
+    palette?: TilePalette;
     isAnimating?: boolean;
     animationsEnabled?: boolean;
     /** Resolved milliseconds per character step — see `flapSpeed`. */
@@ -1041,7 +1052,7 @@ const CharTile = memo(
             (() => {
               // If token is a color tile, always render as color tile (not character)
               if (token.type === "color") {
-                const bgColor = resolveColorCode(token.code, isWhiteBoard);
+                const bgColor = tileColor(token.code, palette);
                 const marginClasses =
                   size === "sm"
                     ? "[--color-margin-top:3px] [--color-margin-bottom:4px] [--color-margin-h:1px]"
@@ -1076,7 +1087,7 @@ const CharTile = memo(
               const originalChar = getCharFromToken(token);
               const targetChar = EXTRA_CHARS[originalChar] ? originalChar : BOARD_CHARS[targetCharIndex];
               const isColor = isColorTile(targetChar);
-              const charBg = isColor ? resolveColorCode(targetChar, isWhiteBoard) : tileBg;
+              const charBg = isColor ? tileColor(targetChar, palette) : tileBg;
               // Heart character should render in red
               const isHeart = targetChar === "♥";
               const charColor = isHeart ? "#eb4034" : textColor;
@@ -1136,7 +1147,7 @@ const CharTile = memo(
 
               const renderHalf = (char: string, isTop: boolean) => {
                 const isColor = isColorTile(char);
-                const bg = isColor ? resolveColorCode(char, isWhiteBoard) : tileBg;
+                const bg = isColor ? tileColor(char, palette) : tileBg;
                 const isHeart = char === "♥";
                 return (
                   <div
@@ -1220,6 +1231,7 @@ const CharTile = memo(
       tokensEqual(prevProps.token, nextProps.token) &&
       prevProps.size === nextProps.size &&
       prevProps.boardType === nextProps.boardType &&
+      samePalette(prevProps.palette, nextProps.palette) &&
       prevProps.isAnimating === nextProps.isAnimating &&
       prevProps.animationsEnabled === nextProps.animationsEnabled &&
       prevProps.flapStepMs === nextProps.flapStepMs &&
@@ -1246,7 +1258,16 @@ export interface BoardDisplayProps {
   isLoading?: boolean;
   size?: "sm" | "md" | "lg";
   className?: string;
+  /** The housing: light or dark tiles, bezel and seams. */
   boardType?: "black" | "white";
+  /**
+   * How the device draws its colour codes: code (`"63"`–`"71"`) → `#rrggbb`,
+   * from its model (`resolveTilePalette(model, { board_color })`). A code left
+   * out is drawn as named; `{}` draws every code as named. Unset, a
+   * `boardType="white"` board keeps the old white-board swap (deprecated:
+   * pass the model's palette).
+   */
+  tileColors?: TilePalette;
   deviceType?: DeviceType;
   /** Which glyph this board's code-62 flap carries.
    *
@@ -1340,6 +1361,7 @@ export const BoardDisplay = memo(
     size = "md",
     className = "",
     boardType = "black",
+    tileColors,
     deviceType = "flagship",
     code62Glyph,
     extendedMarkup = true,
@@ -1434,6 +1456,7 @@ export const BoardDisplay = memo(
 
     // White board has light bezel and border
     const isWhiteBoard = boardType === "white";
+    const palette = tileColors ?? (isWhiteBoard ? LEGACY_WHITE_BOARD_TILE_COLORS : undefined);
     const bezelBg = isWhiteBoard ? "var(--color-board-bezel-light)" : "var(--color-board-bezel-dark)";
     const borderColor = isWhiteBoard ? "var(--color-board-bezel-border-light)" : "var(--color-board-bezel-border-dark)";
 
@@ -1582,6 +1605,7 @@ export const BoardDisplay = memo(
                     size={size}
                     gapClass={gapClasses[size]}
                     boardType={boardType}
+                    palette={palette}
                     showSeams={showSeams}
                     isRowSeam={isRowSeam}
                     seamGap={seamGap}
@@ -1595,6 +1619,7 @@ export const BoardDisplay = memo(
                     size={size}
                     gapClass={gapClasses[size]}
                     boardType={boardType}
+                    palette={palette}
                     isAnimating={isLoading}
                     animationsEnabled={motionEnabled}
                     flapStepMs={flapStepMs}
@@ -1622,6 +1647,7 @@ export const BoardDisplay = memo(
       prevProps.size === nextProps.size &&
       prevProps.className === nextProps.className &&
       prevProps.boardType === nextProps.boardType &&
+      samePalette(prevProps.tileColors, nextProps.tileColors) &&
       prevProps.deviceType === nextProps.deviceType &&
       prevProps.code62Glyph === nextProps.code62Glyph &&
       prevProps.notesWide === nextProps.notesWide &&

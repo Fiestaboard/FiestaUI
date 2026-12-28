@@ -44,7 +44,7 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExtern
 import { createPortal } from "react-dom";
 
 import type { Code62Glyph } from "../../lib/board-characters";
-import type { BoardColorName } from "../../lib/board-colors";
+import { type BoardColorName, shownColorName, type TilePalette } from "../../lib/board-colors";
 import type { BoardIconName } from "../../lib/board-icons";
 import type { CharacterSet } from "../../lib/character-sets";
 import { cn } from "../../lib/utils";
@@ -119,6 +119,8 @@ export interface TouchToolbarProps {
   set: CharacterSet | null;
   setIcons: readonly BoardIconName[];
   drawColors: readonly BoardColorName[];
+  /** How the target device draws its colour codes (see `TemplateEditorToolbar`'s `tileColors`). */
+  tileColors?: TilePalette;
   deviceType?: DeviceType;
   code62Glyph?: Code62Glyph;
   // Line state.
@@ -274,7 +276,9 @@ export function TouchToolbar(props: TouchToolbarProps) {
               >
                 {props.drawColors.map((name) => {
                   const selected = props.brush.kind === "color" && props.brush.color === name;
-                  const colorName = l.drawColors[name];
+                  // Drawn and named as the board shows it; the brush keeps the token.
+                  const shown = shownColorName(name, props.tileColors) as BoardColorName;
+                  const colorName = l.drawColors[shown];
                   return (
                     <button
                       key={name}
@@ -283,7 +287,7 @@ export function TouchToolbar(props: TouchToolbarProps) {
                       aria-pressed={selected}
                       onClick={() => pick({ kind: "color", color: name })}
                       className={colorSwatchClassName(
-                        name,
+                        shown,
                         "touch",
                         "focus-ring",
                         selected && "ring-2 ring-foreground ring-offset-2 ring-offset-popover",

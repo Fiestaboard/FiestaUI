@@ -150,6 +150,14 @@ export interface DeviceAppearance {
   /** The fields a board may override, each with its allowed values:
    *  `{ board_color: ["black", "white"] }`. Keys are the board setting names. */
   options?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * How the device draws its colour codes under a board setting it offers:
+   * option → value → colour code (`"63"`–`"71"`) → `#rrggbb`. A code left out
+   * is drawn as named. A white Vestaboard draws white (69) as black and black
+   * (70) as white: `{ board_color: { white: { "69": "#1a1a1a", "70": "#ffffff" } } }`.
+   * Resolved for a board by `resolveTilePalette`.
+   */
+  tileColors?: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>>;
 }
 
 /**
@@ -271,7 +279,10 @@ const APPEARANCE_KEYS = new Set([
   "bezel",
   "boardColors",
   "options",
+  "tileColors",
 ]);
+/** The colour codes a palette may name: red (63) through filled (71). */
+const TILE_COLOR_CODE = /^(6[3-9]|7[01])$/;
 
 /**
  * A Vestaboard is driven frame by frame: FiestaBoard core writes one frame at
@@ -292,6 +303,8 @@ const PANEL_ANIMATION: DeviceAnimation = { delivery: "stream", maxFps: 0.5 };
 const VESTABOARD_APPEARANCE: DeviceAppearance = {
   boardColors: ["black", "white"],
   options: { board_color: ["black", "white"] },
+  // A white housing's flaps draw white (69) as black and black (70) as white.
+  tileColors: { board_color: { white: { "69": "#1a1a1a", "70": "#ffffff" } } },
 };
 
 /** The preview's LED defaults: a dark soldermask and a dim unlit LED. */
@@ -523,6 +536,44 @@ function validateCharsetRef(value: unknown, at: string, errors: string[]): void 
  * with it). An embedded `charset` object is validated too; a `charset` id
  * must be a built-in. Pure; never throws.
  */
+/**
+ * `appearance.tileColors`: option → value → colour code → `#rrggbb`, for
+ * options the model offers and values it allows. The membership rules are
+ * the ones the JSON Schema cannot state.
+ */
+function tileColorErrors(tileColors: unknown, options: unknown): string[] {
+  const at = "appearance.tileColors";
+  if (!isPlainObject(tileColors)) return [`${at}: an object of option → value → colour code → #rrggbb`];
+  const offered = isPlainObject(options) ? (options as Record<string, unknown>) : {};
+  const errors: string[] = [];
+  for (const [option, byValue] of Object.entries(tileColors)) {
+    const allowed = offered[option];
+    if (!isStringArray(allowed)) {
+      errors.push(`${at}.${option}: not an option in appearance.options`);
+      continue;
+    }
+    if (!isPlainObject(byValue)) {
+      errors.push(`${at}.${option}: an object of value → colour code → #rrggbb`);
+      continue;
+    }
+    for (const [value, palette] of Object.entries(byValue)) {
+      if (!allowed.includes(value)) {
+        errors.push(`${at}.${option}.${value}: not a value appearance.options.${option} allows`);
+        continue;
+      }
+      if (!isPlainObject(palette)) {
+        errors.push(`${at}.${option}.${value}: an object of colour code → #rrggbb`);
+        continue;
+      }
+      for (const [code, hex] of Object.entries(palette)) {
+        if (!TILE_COLOR_CODE.test(code)) errors.push(`${at}.${option}.${value}.${code}: a colour code, 63–71`);
+        else if (typeof hex !== "string" || !HEX.test(hex)) errors.push(`${at}.${option}.${value}.${code}: #rrggbb`);
+      }
+    }
+  }
+  return errors;
+}
+
 export function validateDeviceModel(json: unknown): ValidationResult {
   const errors: string[] = [];
   if (!isPlainObject(json)) return { ok: false, errors: ["not an object"] };
@@ -684,6 +735,7 @@ export function validateDeviceModel(json: unknown): ValidationResult {
           errors.push("appearance.options: an object of field → allowed values (strings)");
         }
       }
+      if (ap.tileColors !== undefined) errors.push(...tileColorErrors(ap.tileColors, ap.options));
     }
   }
   if (m.legacy !== undefined) {

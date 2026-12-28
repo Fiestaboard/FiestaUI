@@ -278,6 +278,28 @@ describe("TemplateEditorToolbar (default size) · extended colour forms", () => 
 });
 
 describe("TemplateEditorToolbar (default size) · draw mode", () => {
+  it("draws each swatch as the board will show it, from the device's palette, and keeps the token it paints", async () => {
+    // A white Vestaboard's palette: white (69) shows black, black (70) shows white.
+    const tileColors = { "69": "#1a1a1a", "70": "#ffffff" };
+    const user = userEvent.setup();
+    const onDrawBrushChange = vi.fn();
+    render(
+      <TemplateEditorToolbar
+        editor={fakeEditor().editor}
+        drawMode
+        onDrawBrushChange={onDrawBrushChange}
+        tileColors={tileColors}
+      />,
+    );
+    const white = screen.getByTestId("draw-color-white");
+    expect(white).toHaveAccessibleName("Black");
+    expect((white.firstElementChild as HTMLElement).style.backgroundColor).toBe("rgb(26, 26, 26)");
+    expect(screen.getByTestId("draw-color-black")).toHaveAccessibleName("White");
+    expect(screen.getByTestId("draw-color-red")).toHaveAccessibleName("Red");
+    await user.click(white);
+    expect(onDrawBrushChange).toHaveBeenCalledWith({ kind: "color", color: "white" });
+  });
+
   it("swaps content tools for swatches, the eraser and the stamp picker", async () => {
     const user = userEvent.setup();
     const onDrawBrushChange = vi.fn();

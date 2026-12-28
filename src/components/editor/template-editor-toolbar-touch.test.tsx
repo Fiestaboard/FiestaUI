@@ -227,6 +227,26 @@ describe("TemplateEditorToolbar size=touch · split-flap", () => {
     expect(onDrawModeToggle).toHaveBeenCalledTimes(1);
   });
 
+  it("draw-mode swatches show the colour the board will show, from the device's palette", async () => {
+    const user = userEvent.setup();
+    const onDrawBrushChange = vi.fn();
+    render(
+      <TemplateEditorToolbar
+        editor={fakeEditor().editor}
+        size="touch"
+        drawMode
+        onDrawBrushChange={onDrawBrushChange}
+        tileColors={{ "69": "#1a1a1a", "70": "#ffffff" }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Brush" }));
+    const white = within(sheet()!).getByTestId("draw-color-white");
+    expect(white).toHaveAccessibleName("Black");
+    expect(white.className).toMatch(/\bbg-board-black\b/);
+    await user.click(white);
+    expect(onDrawBrushChange).toHaveBeenCalledWith({ kind: "color", color: "white" });
+  });
+
   it("draw mode turns the bar into Brush · Undo · Redo · Done", async () => {
     const user = userEvent.setup();
     const onDrawBrushChange = vi.fn();
