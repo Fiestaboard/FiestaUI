@@ -1,5 +1,11 @@
 # @fiestaboard/ui
 
+## 8.18.0
+
+### Minor Changes
+
+- [#455](https://github.com/Fiestaboard/FiestaUI/pull/455) [`afd44f6`](https://github.com/Fiestaboard/FiestaUI/commit/afd44f65adb0408b954d5a403849fb9d49cd41aa) Thanks [@jeffredodd](https://github.com/jeffredodd)! - `TemplateEditor` on an LED character set: spaces stay plain spaces and are no longer flagged, the caption counts the rows in use, Enter stops at the board's last row, and a color picked with nothing selected applies to what you type next. "Colour" is now spelled "color" in its labels.
+
 ## 8.17.0
 
 ### Minor Changes
