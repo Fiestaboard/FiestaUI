@@ -136,6 +136,7 @@ export * from "./lib/board-characters";
 export * from "./lib/board-colors";
 export * from "./lib/board-dimensions";
 export * from "./lib/note-array-geometry";
+export { resolveTilePalette } from "./lib/tile-palette";
 // The icon registry behind `{icon:…}` (parsed under `extendedMarkup`, which
 // every renderer now defaults on): a curated surface, so the LED glyph data
 // that joins it later stays internal.

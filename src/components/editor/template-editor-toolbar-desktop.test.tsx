@@ -253,6 +253,36 @@ describe("TemplateEditorToolbar (default size) · line controls", () => {
   });
 });
 
+describe("TemplateEditorToolbar (default size) · the device's tile colours", () => {
+  const tileColors = { "69": "#1a1a1a", "70": "#ffffff" };
+  const vars = {
+    variables: {},
+    colors: { red: 63, white: 69, black: 70 },
+    formatting: { fill_space_repeat: { syntax: "{{fill_space_repeat:X}}", description: "Repeat" } },
+  };
+
+  it("the Colors picker shows each tile as the board does and inserts its own token", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorToolbar editor={fakeEditor().editor} templateVariables={vars} tileColors={tileColors} />);
+    await user.click(screen.getByRole("button", { name: "Colors" }));
+    const panel = within(screen.getByTestId("toolbar-dropdown-panel"));
+    await user.click(panel.getByRole("option", { name: "Black color" }));
+    expect(vi.mocked(insertTemplateContent).mock.lastCall?.[1]).toBe("{{white}}");
+  });
+
+  it("the repeat-colour swatches show each tile as the board does and insert its own token", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorToolbar editor={fakeEditor().editor} templateVariables={vars} tileColors={tileColors} />);
+    await user.click(screen.getByRole("button", { name: "Formatting" }));
+    const panel = within(screen.getByTestId("toolbar-dropdown-panel"));
+    await user.click(panel.getByRole("button", { name: /fill space repeat/i }));
+    const shownBlack = panel.getByRole("button", { name: "Black color" });
+    expect(shownBlack).toHaveClass("bg-board-black");
+    await user.click(shownBlack);
+    expect(vi.mocked(insertTemplateContent).mock.lastCall?.[1]).toBe("{{fill_space_repeat:white}}");
+  });
+});
+
 describe("TemplateEditorToolbar (default size) · extended colour forms", () => {
   it("paints text and block spans and inserts icons from an LED set", async () => {
     const user = userEvent.setup();
@@ -278,6 +308,28 @@ describe("TemplateEditorToolbar (default size) · extended colour forms", () => 
 });
 
 describe("TemplateEditorToolbar (default size) · draw mode", () => {
+  it("draws each swatch as the board will show it, from the device's palette, and keeps the token it paints", async () => {
+    // A white Vestaboard's palette: white (69) shows black, black (70) shows white.
+    const tileColors = { "69": "#1a1a1a", "70": "#ffffff" };
+    const user = userEvent.setup();
+    const onDrawBrushChange = vi.fn();
+    render(
+      <TemplateEditorToolbar
+        editor={fakeEditor().editor}
+        drawMode
+        onDrawBrushChange={onDrawBrushChange}
+        tileColors={tileColors}
+      />,
+    );
+    const white = screen.getByTestId("draw-color-white");
+    expect(white).toHaveAccessibleName("Black");
+    expect((white.firstElementChild as HTMLElement).style.backgroundColor).toBe("rgb(26, 26, 26)");
+    expect(screen.getByTestId("draw-color-black")).toHaveAccessibleName("White");
+    expect(screen.getByTestId("draw-color-red")).toHaveAccessibleName("Red");
+    await user.click(white);
+    expect(onDrawBrushChange).toHaveBeenCalledWith({ kind: "color", color: "white" });
+  });
+
   it("swaps content tools for swatches, the eraser and the stamp picker", async () => {
     const user = userEvent.setup();
     const onDrawBrushChange = vi.fn();

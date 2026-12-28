@@ -38,7 +38,13 @@ import {
 } from "react";
 
 import type { Code62Glyph } from "../../lib/board-characters";
-import { AVAILABLE_COLORS, type BoardColorName, getBoardColor } from "../../lib/board-colors";
+import {
+  AVAILABLE_COLORS,
+  type BoardColorName,
+  shownColorName,
+  tileColor,
+  type TilePalette,
+} from "../../lib/board-colors";
 import type { BoardIconName } from "../../lib/board-icons";
 import { type CharacterSet, type CharacterSetId, iconsInSet, resolveCharacterSet } from "../../lib/character-sets";
 import { useDepsChanged } from "../../lib/use-deps-changed";
@@ -349,6 +355,12 @@ export interface TemplateEditorToolbarProps {
   drawBrush?: DrawBrush;
   onDrawBrushChange?: (brush: DrawBrush) => void;
   /**
+   * How the target device draws its colour codes, from its model
+   * (`resolveTilePalette(model, { board_color })`). Draw-mode swatches are
+   * drawn and named as the board shows them; each still paints its own token.
+   */
+  tileColors?: TilePalette;
+  /**
    * Resolved template variables. Absent means "nothing available yet": the
    * Variables button renders disabled and the colors/formatting dropdowns are
    * omitted entirely, exactly as when the backend reports an empty catalog.
@@ -480,6 +492,7 @@ function TemplateEditorToolbarImpl({
   onDrawModeToggle,
   drawBrush,
   onDrawBrushChange,
+  tileColors,
   templateVariables,
   isLoadingVariables,
   renderVariablePicker,
@@ -869,6 +882,7 @@ function TemplateEditorToolbarImpl({
           set={set}
           setIcons={setIcons}
           drawColors={drawColors}
+          tileColors={tileColors}
           deviceType={deviceType}
           code62Glyph={code62Glyph}
           currentAlignment={currentAlignment}
@@ -1019,6 +1033,7 @@ function TemplateEditorToolbarImpl({
             <Flex align="center" gap="0.5">
               {drawColors.map((name) => {
                 const selected = effectiveBrush.kind === "color" && effectiveBrush.color === name;
+                const shown = shownColorName(name, tileColors) as BoardColorName;
                 return (
                   <Tooltip key={name}>
                     <TooltipTrigger asChild>
@@ -1026,7 +1041,7 @@ function TemplateEditorToolbarImpl({
                         type="button"
                         data-testid={`draw-color-${name}`}
                         aria-pressed={selected}
-                        aria-label={drawColorLabel(name)}
+                        aria-label={drawColorLabel(shown)}
                         onClick={() => onDrawBrushChange?.({ kind: "color", color: name })}
                         className={cn(
                           "flex items-center justify-center p-1.5 rounded-md transition-colors",
@@ -1037,12 +1052,12 @@ function TemplateEditorToolbarImpl({
                         <Text
                           as="span"
                           className="block h-4 w-4 rounded-sm border border-border/50"
-                          style={{ backgroundColor: getBoardColor(name) }}
+                          style={{ backgroundColor: tileColor(name, tileColors) }}
                         />
                       </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <Text>{drawColorLabel(name)}</Text>
+                      <Text>{drawColorLabel(shown)}</Text>
                     </TooltipContent>
                   </Tooltip>
                 );
@@ -1266,6 +1281,7 @@ function TemplateEditorToolbarImpl({
                     }}
                     deviceType={deviceType}
                     code62Glyph={code62Glyph}
+                    tileColors={tileColors}
                     charset={set ?? undefined}
                     activeTextColor={readActiveTextColor()}
                     activeBlockColor={readActiveBlockColor()}
@@ -1312,6 +1328,7 @@ function TemplateEditorToolbarImpl({
                   <FormattingPickerContent
                     formatting={templateVariables?.formatting}
                     labels={formattingPickerLabels}
+                    tileColors={tileColors}
                     onInsert={(formatting: string) => {
                       handleInsert(formatting);
                       close();

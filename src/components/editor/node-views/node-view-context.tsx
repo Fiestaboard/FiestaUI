@@ -27,6 +27,7 @@
 
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 
+import type { TilePalette } from "../../../lib/board-colors";
 import type { CharacterSet } from "../../../lib/character-sets";
 import type { ColorTileNodeViewLabels } from "./color-tile-node-view";
 import type { FillSpaceNodeViewLabels } from "./fill-space-node-view";
@@ -66,6 +67,12 @@ export interface NodeViewInjection {
    * icons are drawn by the 5×7 LED set, which has every one.
    */
   charset?: CharacterSet;
+  /**
+   * How the target device draws its colour codes (`resolveTilePalette`), so a
+   * colour tile is drawn and named as the board shows it. Pushed by
+   * `TemplateEditor` from its `tileColors`; absent, codes are drawn as named.
+   */
+  tileColors?: TilePalette;
 }
 
 /** Frozen and module-level so a missing provider never churns consumers. */
@@ -85,9 +92,13 @@ export function NodeViewInjectionProvider({
   labels,
   renderFormulaEditor,
   charset,
+  tileColors,
   children,
 }: NodeViewInjectionProviderProps) {
-  const value = useMemo(() => ({ labels, renderFormulaEditor, charset }), [labels, renderFormulaEditor, charset]);
+  const value = useMemo(
+    () => ({ labels, renderFormulaEditor, charset, tileColors }),
+    [labels, renderFormulaEditor, charset, tileColors],
+  );
   return <NodeViewInjectionContext.Provider value={value}>{children}</NodeViewInjectionContext.Provider>;
 }
 

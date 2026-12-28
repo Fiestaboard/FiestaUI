@@ -266,6 +266,8 @@ describe("appearance is preview-only data on every built-in", () => {
       expect(m.appearance, m.id).toEqual({
         boardColors: ["black", "white"],
         options: { board_color: ["black", "white"] },
+        // A white Vestaboard draws white (69) as black and black (70) as white.
+        tileColors: { board_color: { white: { "69": "#1a1a1a", "70": "#ffffff" } } },
       });
     }
   });
@@ -287,6 +289,37 @@ describe("appearance is preview-only data on every built-in", () => {
       "appearance.options: an object of field → allowed values (strings)",
     ]);
     expect(validateDeviceModel({ ...base, appearance: { bezel: "#334455", boardColors: ["black"] } }).ok).toBe(true);
+  });
+
+  it("validates tileColors: option → value → colour code → #rrggbb, for options the model offers", () => {
+    const flap = JSON.parse(JSON.stringify(DEVICE_MODELS.vestaboard_flagship));
+    const options = { board_color: ["black", "white"] };
+    const with_ = (tileColors: unknown) => validateDeviceModel({ ...flap, appearance: { options, tileColors } });
+    expect(with_({ board_color: { white: { "69": "#1a1a1a", "70": "#ffffff" } } }).ok).toBe(true);
+    expect(with_({}).ok).toBe(true);
+    expect(with_("swap").errors).toEqual([
+      "appearance.tileColors: an object of option → value → colour code → #rrggbb",
+    ]);
+    expect(with_({ finish: { matte: { "69": "#000000" } } }).errors).toEqual([
+      "appearance.tileColors.finish: not an option in appearance.options",
+    ]);
+    expect(with_({ board_color: { red: { "69": "#000000" } } }).errors).toEqual([
+      "appearance.tileColors.board_color.red: not a value appearance.options.board_color allows",
+    ]);
+    expect(with_({ board_color: { white: { "62": "#000000", "72": "#000000" } } }).errors).toEqual([
+      "appearance.tileColors.board_color.white.62: a colour code, 63–71",
+      "appearance.tileColors.board_color.white.72: a colour code, 63–71",
+    ]);
+    expect(with_({ board_color: { white: { "69": "black" } } }).errors).toEqual([
+      "appearance.tileColors.board_color.white.69: #rrggbb",
+    ]);
+    expect(with_({ board_color: { white: "swap" } }).errors).toEqual([
+      "appearance.tileColors.board_color.white: an object of colour code → #rrggbb",
+    ]);
+    // No options at all: nothing a board could choose, so nothing to colour.
+    expect(validateDeviceModel({ ...flap, appearance: { tileColors: { board_color: { white: {} } } } }).errors).toEqual(
+      ["appearance.tileColors.board_color: not an option in appearance.options"],
+    );
   });
 });
 
