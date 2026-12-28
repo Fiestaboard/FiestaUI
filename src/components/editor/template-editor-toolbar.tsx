@@ -1281,6 +1281,7 @@ function TemplateEditorToolbarImpl({
                     }}
                     deviceType={deviceType}
                     code62Glyph={code62Glyph}
+                    tileColors={tileColors}
                     charset={set ?? undefined}
                     activeTextColor={readActiveTextColor()}
                     activeBlockColor={readActiveBlockColor()}
@@ -1327,6 +1328,7 @@ function TemplateEditorToolbarImpl({
                   <FormattingPickerContent
                     formatting={templateVariables?.formatting}
                     labels={formattingPickerLabels}
+                    tileColors={tileColors}
                     onInsert={(formatting: string) => {
                       handleInsert(formatting);
                       close();

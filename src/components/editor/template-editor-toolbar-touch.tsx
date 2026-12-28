@@ -378,6 +378,7 @@ export function TouchToolbar(props: TouchToolbarProps) {
               // Tiles stay open (07); a span or an icon is one pick, then close.
               onInsert={props.onInsert}
               deviceType={props.deviceType}
+              tileColors={props.tileColors}
               code62Glyph={props.code62Glyph}
               charset={props.set ?? undefined}
               activeTextColor={props.readActiveTextColor?.() ?? null}
@@ -438,6 +439,7 @@ export function TouchToolbar(props: TouchToolbarProps) {
             <FormattingPickerContent
               formatting={props.formatting}
               labels={props.formattingPickerLabels}
+              tileColors={props.tileColors}
               onInsert={(syntax) => {
                 props.onInsert(syntax);
                 close();
